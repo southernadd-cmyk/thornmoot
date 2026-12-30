@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+// Measures every tune, voice and sound without playing any of them.
+import { build, TUNES } from '../js/sound.mjs';
+const rate = 22050, bad = [], out = [];
+async function hear(name, secs, f, lo, hi) {
+  const c = new OfflineAudioContext(1, rate * secs, rate), K = build(c); K.music.gain.value = .27; K.fx.gain.value = .6; f(K, c); const d = (await c.startRendering()).getChannelData(0); let peak = 0, sum = 0, n = 0, last = 0, odd = 0;
+  for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (!Number.isFinite(v)) odd++; peak = Math.max(peak, v); if (v > .003) { last = i; } } for (let i = 0; i <= last; i++) { sum += d[i] * d[i]; n++; }
+  const x = `${name} peak ${peak.toFixed(2)} level ${(20 * Math.log10(Math.sqrt(sum / Math.max(n, 1)) + 1e-9)).toFixed(0)} dB ${(last / rate).toFixed(1)}s`; out.push(x); if (odd || peak < lo || peak > hi) bad.push('CHECK ' + x);
+}
+for (const [n, t] of Object.entries(TUNES)) { t.notes.forEach((b, i) => { const l = b.reduce((a, x) => a + x.len, 0); if (l !== t.beats) bad.push(`${n} bar ${i + 1}: ${l} beats`); }); if (t.bars.length !== t.chordList.length || t.bars.length !== 16) bad.push(n + ' bars'); for (const pass of [0, 1]) await hear(`${n} ${pass ? 'viol' : 'lute'}`, 10, K => { let at = .1; for (let i = 0; i < 16 && at < 9; i++) at += K.bar(n, i, pass, at); }, .02, .5); }
+for (const id of ['quill', 'bram', 'vesper', 'finch', 'nettie']) for (const m of ['calm', 'cross', 'worried']) await hear(`${id} ${m}`, 3, K => K.mumble(id, m, 1.5, .05), .05, .6);
+for (const n of Object.keys(build(new OfflineAudioContext(1, 100, rate)).FX)) await hear(n, 4, K => K.FX[n](.05, K.bus(1)), .04, .75);
+console.log([...out, ...(bad.length ? bad : ['All sounds in range'])].join('\n')); document.title = 'ready';
+</script>

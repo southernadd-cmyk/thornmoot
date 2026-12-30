@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000;display:flex;flex-wrap:wrap;gap:4px;width:1500px}canvas{display:block}.w{width:748px;height:320px}.p{width:372px;height:500px}</style><body>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js"}}</script>
+<script type="module">
+import { makeStage } from '../js/stage.mjs';
+const A = Array(6).fill(true), B = [true, true, false, true, true, true], v = [true, true, false, true, false, true], base = { alive: A, votes: null, law: null, hand: null, speaker: 1, steward: 3 };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const c = document.createElement('canvas'); c.style.position = 'fixed'; c.style.left = '-2000px'; c.className = 'w'; document.body.append(c); const t0 = performance.now(), s = await makeStage(c); s.still(true); console.log('ready in', Math.round(performance.now() - t0));
+for (const [cls, shot, pre] of [
+  ['w', { world: { ...base, H: 0, T: 0, unrest: 0 }, pair: [1, 3] }, { seat: 4, mine: true }], ['w', { world: { ...base, H: 2, T: 3, unrest: 2, votes: v, law: 0 } }], ['w', { world: { ...base, H: 3, T: 5, unrest: 0, alive: B, hand: [1, 0, 0], votes: v }, alive: B }, { lift: 0 }], ['w', { world: { ...base, H: 4, T: 6, unrest: 1 }, focus: 3, mood: 'smug' }],
+  ['p', { world: { ...base, H: 2, T: 3, unrest: 2, votes: v, law: 1 } }], ['p', { world: { ...base, H: 3, T: 4, unrest: 0, hand: [1, 0, 0] } }, { lift: 1 }], ['p', { world: { ...base, H: 1, T: 5, unrest: 1 }, focus: 5, mood: 'worried' }], ['p', { world: { ...base, H: 0, T: 0, unrest: 0 } }]]) {
+  c.className = cls; s.ready(); s.set(shot); if (pre) s.preview(pre); await wait(120); const i = new Image(); i.className = cls; i.src = s.picture(); await i.decode(); document.body.append(i);
+}
+c.className = 'w'; c.style.width = '1280px'; c.style.height = '400px'; s.ready(); s.set({ world: { ...base, H: 5, T: 6, unrest: 2, votes: v, law: 0 } }); await wait(100); s.speed(5); console.log(s.speed());
+document.title = 'ready';
+</script>

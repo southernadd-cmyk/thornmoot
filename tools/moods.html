@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#333}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { makeGoblin, LOOKS } from '../js/goblin.mjs';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1800, 1320); document.body.append(r.domElement); r.autoClear = false; r.setScissorTest(true);
+const moods = ['calm', 'warm', 'cross', 'worried', 'shocked', 'talk'], ids = Object.keys(LOOKS);
+for (let i = 0; i < ids.length; i++) { const g = await makeGoblin(ids[i]), s = new THREE.Scene(); s.background = new THREE.Color('#443b36'); s.add(g.group, new THREE.HemisphereLight('#ffe9c8', '#4a4038', 1.6)); const k = new THREE.DirectionalLight('#fff0d8', 3); k.position.set(1.2, 2.4, 3); s.add(k);
+  moods.forEach((m, j) => { g.feel(m === 'talk' ? 'smug' : m); g.look(m === 'worried' ? -1 : m === 'talk' ? .8 : 0); g.update(0, { still: true, jump: true }); if (m === 'talk') g.uniforms.uJaw.value = .6; const c = new THREE.PerspectiveCamera(20, 300 / 220, .1, 20); c.position.set(0, g.headY - .01, 1.15); r.setViewport(j * 300, 1100 - i * 220, 300, 220); r.setScissor(j * 300, 1100 - i * 220, 300, 220); r.render(s, c); }); }
+document.title = 'ready';
+</script>

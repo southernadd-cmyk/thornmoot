@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8">
+<script>
+// Trims each goblin to the part the game shows (hips up) and shrinks its pictures. Returns base64 .glb files.
+async function pack(name, cut) {
+  const b = await (await fetch(`goblin-source/Characters/${name}.glb`)).arrayBuffer(), dv = new DataView(b), n = dv.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, n))), bin = 28 + n;
+  const view = a => { const A = j.accessors[a], V = j.bufferViews[A.bufferView], N = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[A.type], T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array }[A.componentType], off = bin + (V.byteOffset || 0) + (A.byteOffset || 0); return { N, d: new T(b.slice(off, off + A.count * N * T.BYTES_PER_ELEMENT)) }; };
+  const pr = j.meshes[0].primitives[0], pos = view(pr.attributes.POSITION).d, nor = view(pr.attributes.NORMAL).d, uv = view(pr.attributes.TEXCOORD_0).d, idx = view(pr.indices).d, map = new Map(), P = [], N = [], U = [], I = [];
+  for (let t = 0; t < idx.length; t += 3) { if (Math.max(...[0, 1, 2].map(k => pos[idx[t + k] * 3 + 1])) < cut) continue; for (let k = 0; k < 3; k++) { const v = idx[t + k]; if (!map.has(v)) { map.set(v, P.length / 3); P.push(...pos.slice(v * 3, v * 3 + 3)); N.push(...[0, 1, 2].map(q => Math.round(nor[v * 3 + q] * 127)), 0); U.push(Math.round(Math.min(1, Math.max(0, uv[v * 2])) * 65535), Math.round(Math.min(1, Math.max(0, uv[v * 2 + 1])) * 65535)); } I.push(map.get(v)); } }
+  const pic = async (i, size, q) => { const V = j.bufferViews[j.images[i].bufferView], bm = await createImageBitmap(new Blob([b.slice(bin + (V.byteOffset || 0), bin + (V.byteOffset || 0) + V.byteLength)], { type: 'image/png' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = new OffscreenCanvas(size, size), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(bm, 0, 0, size, size); return new Uint8Array(await (await c.convertToBlob({ type: 'image/webp', quality: q })).arrayBuffer()); };
+  const chunks = [new Uint8Array(new Float32Array(P).buffer), new Uint8Array(new Int8Array(N).buffer), new Uint8Array(new Uint16Array(U).buffer), new Uint8Array(new Uint16Array(I).buffer), await pic(0, 2048, .86), await pic(2, 1024, .8)], views = []; let at = 0;
+  if (P.length / 3 > 65535) throw new Error('too many points');
+  for (const c of chunks) { views.push({ buffer: 0, byteOffset: at, byteLength: c.length }); at += c.length + (4 - c.length % 4) % 4; }
+  const mm = [0, 1, 2].map(k => { let lo = 1e9, hi = -1e9; for (let i = k; i < P.length; i += 3) { lo = Math.min(lo, P[i]); hi = Math.max(hi, P[i]); } return [Math.fround(lo), Math.fround(hi)]; }), count = P.length / 3; views[1].byteStride = 4;
+  const out = { asset: { version: '2.0', generator: 'thornmoot pack' }, extensionsRequired: ['KHR_mesh_quantization'], extensionsUsed: ['KHR_mesh_quantization'], scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0, name }], meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2 }, indices: 3, material: 0 }] }], buffers: [{ byteLength: at }], bufferViews: views,
+    accessors: [{ bufferView: 0, componentType: 5126, count, type: 'VEC3', min: mm.map(x => x[0]), max: mm.map(x => x[1]) }, { bufferView: 1, componentType: 5120, normalized: true, count, type: 'VEC3' }, { bufferView: 2, componentType: 5123, normalized: true, count, type: 'VEC2' }, { bufferView: 3, componentType: 5123, count: I.length, type: 'SCALAR' }],
+    images: [{ bufferView: 4, mimeType: 'image/webp' }, { bufferView: 5, mimeType: 'image/webp' }], textures: [{ source: 0 }, { source: 1 }], materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: .72 }, normalTexture: { index: 1 } }] };
+  let js = JSON.stringify(out); while (js.length % 4) js += ' '; const jb = new TextEncoder().encode(js), f = new Uint8Array(28 + jb.length + at), o = new DataView(f.buffer);
+  [0x46546C67, 2, f.length, jb.length, 0x4E4F534A].forEach((x, i) => o.setUint32(i * 4, x, true)); f.set(jb, 20); o.setUint32(20 + jb.length, at, true); o.setUint32(24 + jb.length, 0x4E4942, true); chunks.forEach((c, i) => f.set(c, 28 + jb.length + views[i].byteOffset));
+  let s = ''; for (let i = 0; i < f.length; i += 32768) s += String.fromCharCode(...f.subarray(i, i + 32768)); return btoa(s);
+}
+document.title = 'ready';
+</script>

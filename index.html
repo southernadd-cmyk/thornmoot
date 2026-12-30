@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thornmoot</title>
+<meta name="description" content="Six goblins, one tyrant in a borrowed face. A game of questions, votes and lies for one or two switches, with no time limits.">
+<meta name="theme-color" content="#1d1712"><link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
+</head>
+<body>
+<main id="game">
+  <header><h1 id="title"></h1><div id="board"></div></header>
+  <section id="stage"><canvas id="view" aria-hidden="true"></canvas><div id="tags" aria-hidden="true"></div></section>
+  <p id="text" tabindex="-1"></p>
+  <nav id="menu" aria-label="Choices"></nav>
+  <p id="help"></p>
+  <div id="announcer" class="sr-only" aria-live="polite"></div>
+</main>
+<script src="js/scan-core.js"></script><script src="js/speech.js"></script><script src="js/store.js"></script><script src="js/hub.js"></script>
+<script type="module" src="js/game.mjs"></script>
+</body>
+</html>

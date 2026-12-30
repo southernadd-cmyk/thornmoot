@@ -1,0 +1,3 @@
+<!doctype html><style>body{margin:0;background:#000;display:flex;flex-wrap:wrap;gap:4px}img{display:block}</style><body><script>
+const q = new URLSearchParams(location.search), l = q.get('f').split(','); Promise.all(l.map(f => new Promise(r => { const i = new Image; i.onload = i.onerror = r; i.src = '../.shots/' + f + '.png'; i.style.width = q.get('w') + 'px'; document.body.append(i); }))).then(() => document.title = 'ready');
+</script>

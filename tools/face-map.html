@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#333;position:relative}canvas{position:absolute;left:0;top:0}</style><canvas id="g" width="1800" height="1200" style="z-index:2"></canvas>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from '../vendor/three/GLTFLoader.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1800, 1200); document.body.append(r.domElement); r.autoClear = false; r.setScissorTest(true);
+// centre y and height of the view, in metres
+const V = { Pip: [1.0, .2], Skarn: [1.13, .24], Hexa: [1.14, .24], Gorx: [1.51, .2], Snag: [1.13, .26] }, L = new GLTFLoader(), g = document.getElementById('g').getContext('2d'); g.font = '13px sans-serif'; let i = 0;
+for (const n in V) {
+  const o = await L.loadAsync(`goblin-source/Characters/${n}.glb`), s = new THREE.Scene(), [cy, t] = V[n], X = (i % 3) * 600, Y = (i / 3 | 0) * 600; i++; s.background = new THREE.Color('#556'); s.add(o.scene, new THREE.HemisphereLight('#fff', '#aa9', 3.2));
+  const c = new THREE.OrthographicCamera(-t / 2, t / 2, t / 2, -t / 2, .1, 20); c.position.set(0, cy, 5); r.setViewport(X, 600 - Y, 600, 600); r.setScissor(X, 600 - Y, 600, 600); r.render(s, c);
+  g.save(); g.beginPath(); g.rect(X, Y, 600, 600); g.clip();
+  for (let k = -14; k <= 14; k++) { const x = X + 300 + k * .01 / t * 600; g.strokeStyle = k % 5 ? '#fff3' : '#fffa'; g.beginPath(); g.moveTo(x, Y); g.lineTo(x, Y + 600); g.stroke(); if (!(k % 2)) { g.fillStyle = '#fff'; g.fillText(k, x + 2, Y + 594); } }
+  for (let m = Math.ceil((cy - t / 2) * 100); m <= (cy + t / 2) * 100; m++) { const y = Y + 300 - (m / 100 - cy) / t * 600; g.strokeStyle = m % 5 ? '#fff3' : '#fffa'; g.beginPath(); g.moveTo(X, y); g.lineTo(X + 600, y); g.stroke(); g.fillStyle = '#fff'; g.fillText(m, X + 3, y - 2); }
+  g.fillText(n, X + 280, Y + 16); g.restore();
+}
+document.title = 'ready';
+</script>

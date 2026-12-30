@@ -1,0 +1,1 @@
+{ "schemaVersion": 1, "id": "thornmoot", "title": "Thornmoot", "description": "Six goblins, one tyrant in a borrowed face. Question them, vote, and lie if you must. A hidden-role game with no time limits.", "version": "0.1.0", "launchPath": "./", "standalone": true, "profileSaves": 1, "hubs": { "switch": false, "benny": false } }

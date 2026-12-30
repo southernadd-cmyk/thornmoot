@@ -1,0 +1,17 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import * as R from '../js/rules.mjs'; import { Filter } from '../js/filter.mjs'; import { play } from '../tools/selfplay.mjs'; import { Moot } from '../js/moot.mjs';
+const fresh = (over = {}) => Object.assign(R.newGame(R.makeRng(1)), { roles: [0, 0, 0, 0, 1, 2], speaker: 0 }, over), rng = R.makeRng(2), yes = Array(6).fill(true), no = Array(6).fill(false);
+test('six seats, four Hearthfolk, 6 Hearth and 11 Thorn laws', () => { const g = R.newGame(R.makeRng(3)); assert.deepEqual([...g.roles].sort(), [0, 0, 0, 0, 1, 2]); assert.equal(g.deck.length, 17); assert.equal(g.deck.filter(x => x).length, 6); });
+test('a tie fails, and three failures put up the top law and clear term limits', () => { const g = fresh({ lastS: 3, lastC: 2 }), top = g.deck.at(-1); for (let i = 0; i < 3; i++) { R.act(g, { type: 'nominate', seat: R.eligible(g)[0] }, rng); R.act(g, { type: 'vote', votes: [true, true, true, false, false, false] }, rng); } assert.equal(g.H + g.T, 1); assert.equal(g.H, top); assert.equal(g.unrest, 0); assert.equal(g.lastC, null); });
+test('the last Speaker and Steward cannot be Steward; with five left only the Steward', () => { const g = fresh({ lastS: 1, lastC: 2 }); assert.deepEqual(R.eligible(g), [3, 4, 5]); g.alive[3] = false; assert.deepEqual(R.eligible(g), [1, 4, 5]); });
+test('voting the King in as Steward after three Thorn laws ends it; before that it does not', () => { for (const T of [2, 3]) { const g = fresh({ T }); R.act(g, { type: 'nominate', seat: 5 }, rng); R.act(g, { type: 'vote', votes: yes }, rng); assert.equal(g.winner, T === 3 ? 'thorn' : null); } });
+test('the powers are a look at the pile, then two banishments', () => assert.deepEqual([1, 2, 3, 4, 5].map(R.powerAt), [null, null, 'peek', 'banish', 'banish']));
+test('laws are never made or lost', () => { for (let s = 0; s < 40; s++) { const { g } = play(s); assert.equal(g.deck.length + g.discard.length + (g.hand?.length || 0) + g.H + g.T, 17); } });
+test('a mind refuses anything private to another seat', () => { const m = new Moot({ seed: 4 }); assert.throws(() => m.minds[1].observe({ type: 'drew', to: 2, d: 1 }, m.view), /private/); });
+test('no peeking: swapping the hidden roles of others changes nothing a Hearthfolk mind believes or does', () => {
+  for (let seed = 0; seed < 25; seed++) { const a = new Moot({ seed, people: [] }), b = new Moot({ seed, people: [] }), h = a.g.roles.indexOf(0), o = a.g.roles.flatMap((r, i) => i !== h ? [i] : []); b.g.roles = [...a.g.roles]; [b.g.roles[o[0]], b.g.roles[o[4]]] = [b.g.roles[o[4]], b.g.roles[o[0]]];
+    const ev = [{ type: 'nominate', s: o[0], c: o[1] }, { type: 'vote', s: o[0], c: o[1], votes: yes, passed: true }, { type: 'enact', s: o[0], c: o[1], card: 0 }, { type: 'claimS', s: o[0], d: 1 }, { type: 'claimR', c: o[1], r: 0 }];
+    for (const m of [a, b]) { m.g.speaker = o[0]; m.g.steward = o[1]; for (const e of ev) { m.table.observe(e, m.view); m.minds[h].observe(e, m.view); } }
+    assert.deepEqual(a.minds[h].cover.suspicion(), b.minds[h].cover.suspicion()); assert.equal(a.minds[h].vote(a.view), b.minds[h].vote(b.view)); }
+});
+test('two clashing stories cast suspicion on both tellers and nobody else', () => { const f = new Filter(); f.sitting({ s: 0, c: 1, card: 0, claimS: 1, claimR: 0 }, { H: 0, T: 0 }); const s = f.suspicion().thorn; assert.ok(Math.min(s[0], s[1]) > s[2] + .15); assert.ok(Math.abs(s.reduce((a, b) => a + b) - 2) < 1e-9); });
