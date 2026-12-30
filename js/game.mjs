@@ -99,4 +99,5 @@ addEventListener('keydown', e => { if (e.ctrlKey || e.altKey || e.metaKey) retur
 addEventListener('keyup', e => { if (scan.keyUp(e.code)) e.preventDefault(); });
 addEventListener('blur', () => scan.clearKeys()); document.addEventListener('visibilitychange', () => { scan.visibility(); sound.hidden(document.hidden); }); addEventListener('pointerup', () => sound.wake());
 bridge.start(); show(bridge.display); draw();
+const faces = FOLK.slice(1).map(f => { const i = new Image(); i.src = `assets/faces/${f.id}.webp`; return i; }); // fetched before a plaque needs them
 (async () => { await Promise.all(['40px Flavors', '700 32px Reading'].map(f => document.fonts.load(f))).catch(() => {}); /* the boards are painted with it */ const { openStage } = await import('./stage.mjs'); /* the menu never waits for the picture */ stage = openStage($('view')); fit(); stage.ready(); show(display); draw(true); await stage.loaded; document.body.dataset.ready = '1'; })().catch(e => { console.error(e); document.body.dataset.ready = 'plain'; }); // the game plays on without a picture

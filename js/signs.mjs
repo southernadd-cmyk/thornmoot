@@ -25,7 +25,7 @@ export const svg = name => S[name] ? `<svg viewBox="0 0 24 24" fill="none" strok
 const WORD = { yes: 'yes', no: 'no', ask: 'ask', speak: 'speak', accuse: 'speak', vouch: 'speak', other: 'ask', quiz: 'ask', book: 'book', rounds: 'book', set: 'set', mark: 'mark', go: 'on', on: 'on', start: 'seat', new: 'seat', any: 'seat', learn: 'fire', r0: 'fire', r1: 'thorn', r2: 'crown', story: 'book', how: 'ask', rules: 'book', who: 'ask', back: 'back', exit: 'back', quit: 'back', title: 'back', leave: 'back', veto: 'fire', mode: 'switches', speed: 'glass', speech: 'speak', sound: 'sound', music: 'music', fx: 'ask' };
 // What to draw for a choice: a goblin's face, a law card, a sign, or nothing.
 export function sign(c) {
-  const named = FOLK.findIndex((f, i) => i && new RegExp(`^${f.name}([.?]|$)`).test(c.label)), seat = c.seat || (named > 0 && named) || +(/^[fp]([1-5])$/.exec(c.id) || [])[1]; if (seat) return `<img src="assets/faces/${FOLK[seat].id}.webp" alt="" width="72" height="72">`;
+  const named = FOLK.findIndex((f, i) => i && new RegExp(`^${f.name}([.?]|$)`).test(c.label)), seat = c.seat || (named > 0 && named) || +(/^[fp]([1-5])$/.exec(c.id) || [])[1]; if (seat) return `<img src="assets/faces/${FOLK[seat].id}.webp" alt="" width="72" height="72" decoding="sync">`;
   if (c.card !== undefined) return svg(c.card ? 'hearth' : 'thorn'); if (c.label === 'Play again') return svg('seat'); if (c.id === 'more') return svg(/^Ask/.test(c.label) ? 'ask' : 'set'); return svg(WORD[c.id] || (/^next/.test(c.id) ? 'on' : ''));
 }
 // Things that are always within reach, kept smaller than the decision at hand.
