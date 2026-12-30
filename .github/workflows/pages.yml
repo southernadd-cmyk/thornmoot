@@ -21,7 +21,7 @@ jobs:
           node-version: 22
       - run: npm test
       # Only what the game needs is published.
-      - run: mkdir site && cp -r index.html hub.config.json favicon.svg style.css js assets vendor CREDITS.md README.md site/
+      - run: mkdir site && cp -r index.html cover.webp hub.config.json favicon.svg style.css js assets vendor CREDITS.md README.md site/
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
