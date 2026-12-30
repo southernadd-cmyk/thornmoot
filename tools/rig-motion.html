@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js"}}</script>
+<script type="module">
+// Every change of feeling, 30 steps a second: how far any bone turns or moves in one step.
+import { makeGoblin } from '../js/goblin.mjs'; import { BODY } from '../js/rig.mjs';
+for (const id of ['quill', 'bram', 'vesper', 'finch', 'nettie']) { const g = await makeGoblin(id, { rig: true }), poses = [...Object.keys(BODY).map(m => [m, 0, false]), ['cross', 1, false], ['cross', -1, false], ['calm', 0, true]], show = ([m, p, r]) => { g.feel(m); g.point = p; g.raise = r; }, found = []; let odd = 0;
+for (const a of poses) for (const b of poses) { if (a === b) continue; show(a); g.update(0, { still: true, jump: true }); show(b); let turn = 0, move = 0, who = ''; for (let i = 0; i < 30; i++) { const was = g.rig.bones.map(x => [x.position.clone(), x.quaternion.clone()]); g.update(1 / 30, { still: true }); g.rig.bones.forEach((x, k) => { const t = was[k][1].angleTo(x.quaternion) * 57.3, d = was[k][0].distanceTo(x.position) * 100; if (!Number.isFinite(t + d)) odd++; if (t > turn) { turn = t; who = x.name; } move = Math.max(move, d); }); } found.push([turn, `${a} to ${b}: ${turn.toFixed(0)} degrees (${who}), ${move.toFixed(1)} cm`]); }
+found.sort((x, y) => y[0] - x[0]); console.log(`${id}: ${found.length} changes, broken numbers ${odd}\n` + found.slice(0, 1).map(x => x[1]).join('\n')); }
+document.title = 'ready';
+</script>

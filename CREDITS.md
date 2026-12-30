@@ -6,7 +6,7 @@ Secret Hitler is licensed under Creative Commons Attribution-NonCommercial-Share
 
 What was changed: the setting, characters, names, wording and artwork are new; it is for one player with five computer players; it always seats six; and players can question each other with chosen questions. Thornmoot is not made or endorsed by the creators of Secret Hitler.
 
-- Goblin models: Fantasy Goblins, five free models by Polyy.ai, CC0 1.0. https://polyyai.itch.io/fantasy-goblins. Trimmed, recoloured and given expressions for this game.
+- Goblin models: Fantasy Goblins, five free models by Polyy.ai, CC0 1.0. https://polyyai.itch.io/fantasy-goblins. Trimmed, recoloured, rigged and given expressions for this game.
 - three.js, MIT licence (`vendor/three/LICENSE`).
 
 ## Sound

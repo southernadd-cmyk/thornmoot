@@ -1,8 +1,9 @@
-// The goblins and their faces. The models have no rig, so expressions are made here: the brows, mouth
+// The goblins and their faces. Bodies move by the bones in rig.mjs; faces have none, so expressions are made here: the brows, mouth
 // corners and jaw are pushed about in the vertex shader, and the eyes are redrawn in the fragment shader so
 // that they can look, narrow and blink. All face positions are in centimetres on the untouched model.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/three/GLTFLoader.js';
+import { makeRig, JOINTS } from './rig.mjs';
 
 // eye: [inner/outer corners x0, x1, y at x0, y at x1, rise above, fall below, iris x, iris y, iris radius]
 export const FACES = {
@@ -28,7 +29,7 @@ export const MOODS = {
 export const LOOKS = {
   you: { model: 'pip', dye: ['#d9782c', 2.2, '#d3ecd0'], size: [1.08, .93], quiff: 1.1 },
   quill: { model: 'snag', dye: ['#ffffff', 3.6, '#ffffff'], size: [.96, 1.04] },
-  bram: { model: 'gorx', dye: ['#ffffff', .55, '#f6ffe8'], size: [1, 1] },
+  bram: { model: 'gorx', dye: ['#ffffff', .55, '#f6ffe8'], size: [1, 1], big: 1.4 },
   vesper: { model: 'skarn', dye: ['#8a3f9e', 4.4, '#e2f4ec'], size: [.94, 1.07] },
   finch: { model: 'pip', dye: ['#ffffff', 0, '#ffffff'], size: [1, 1] },
   nettie: { model: 'hexa', dye: ['#ffffff', 5.4, '#ffffff'], size: [1, .97] },
@@ -80,7 +81,8 @@ vec3 paint(vec3 c) {
 const cache = new Map(), loader = new GLTFLoader();
 const load = model => { if (!cache.has(model)) cache.set(model, loader.loadAsync(new URL(`../assets/goblins/${model}.glb`, import.meta.url).href).then(g => { let m; g.scene.traverse(o => { if (o.isMesh) m = o; }); return m; })); return cache.get(model); };
 
-export async function makeGoblin(id) {
+// rig: give it a skeleton, if its joints have been placed.
+export async function makeGoblin(id, { rig: wantRig = false } = {}) {
   const look = LOOKS[id], F = FACES[look.model], src = await load(look.model), col = x => new THREE.Color(x), V = (...a) => new THREE.Vector4(...a);
   const U = { uBrow: { value: F.brows.map(b => new THREE.Vector2(...b)) }, uMouth: { value: V(...F.mouth) }, uPose: { value: V(0, 0, 0, 0) }, uTurn: { value: new THREE.Vector3() }, uJaw: { value: 0 }, uChin: { value: F.chin }, uHead: { value: F.head }, uQuiff: { value: look.quiff || 0 }, uEyeA: { value: F.eyes.map(e => V(e[0], e[1], e[2], e[3])) }, uEyeB: { value: F.eyes.map(e => V(e[4], e[5], e[6], e[7])) }, uIrisR: { value: F.eyes.map(e => e[8]) }, uIris: { value: col(F.iris) }, uSkin: { value: col(F.skin) }, uHair: { value: col(look.dye[0]) }, uTint: { value: col(look.dye[2]) }, uCloth: { value: look.dye[1] }, uLids: { value: V(0, 0, 0, 0) }, uGaze: { value: new THREE.Vector2() }, uHairY: { value: F.hair || F.eyes[0][2] - 3 } };
   const mat = src.material.clone();
@@ -91,11 +93,12 @@ export async function makeGoblin(id) {
       .replace('#include <begin_vertex>', 'vec3 pf = face(vRest); vec3 piv = vec3(0., uChin, 0.); pf = mix(pf, headTurn() * (pf - piv) + piv, vHeadness); vec3 transformed = pf * .01;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + EYES).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = paint(diffuseColor.rgb);');
   };
-  const mesh = new THREE.Mesh(src.geometry, mat), group = new THREE.Group(); mesh.frustumCulled = false; mesh.scale.set(look.size[0], look.size[1], look.size[0]); group.add(mesh);
+  const rig = wantRig && JOINTS[look.model] ? makeRig(src.geometry, look.model, F.chin, id) : null, mesh = rig ? new THREE.SkinnedMesh(src.geometry, mat) : new THREE.Mesh(src.geometry, mat), group = new THREE.Group(); mesh.frustumCulled = false; mesh.scale.set(look.size[0], look.size[1], look.size[0]); group.add(mesh); if (rig) { mesh.add(...rig.bones); mesh.bind(rig.skeleton, new THREE.Matrix4()); } let mind = 'calm', force = 1;
   const now = { ...MOODS.calm, gx: 0, gy: 0, yaw: 0, jaw: 0 }, want = { ...now }; let blink = 0, nextBlink = 1 + Math.random() * 3, clock = Math.random() * 9;
   return {
-    id, group, headY: F.head * .01 * look.size[1], uniforms: U, want,
-    feel(mood, strength = 1) { const m = MOODS[mood] || MOODS.calm; for (const k in m) want[k] = MOODS.calm[k] + (m[k] - MOODS.calm[k]) * strength; },
+    id, group, big: look.big || 1, headY: F.head * .01 * look.size[1], uniforms: U, want,
+    rig, point: 0, raise: false, table: false,
+    feel(mood, strength = 1) { mind = mood; force = strength; const m = MOODS[mood] || MOODS.calm; for (const k in m) want[k] = MOODS.calm[k] + (m[k] - MOODS.calm[k]) * strength; },
     look(x, y = 0) { want.gx = x; want.gy = y; want.yaw = x * .28; },
     talking: false,
     // still: no idle movement (reduced motion). jump: go straight to the new face.
@@ -105,7 +108,8 @@ export async function makeGoblin(id) {
       for (const n in now) now[n] += (want[n] - now[n]) * (n === 'jaw' ? Math.min(1, k * 2) : k);
       if (!still && (nextBlink -= dt) < 0) { blink = 1; nextBlink = 2 + Math.random() * 4; } blink = Math.max(0, blink - dt * 6); const b = Math.sin(Math.min(1, blink) * Math.PI), idle = still ? 0 : 1;
       U.uPose.value.set(now.brow, now.tilt, now.mouth, 0); const lid = now.lid + (1 - now.lid) * b; U.uLids.value.set(lid, lid, now.low, 0); U.uGaze.value.set(now.gx, now.gy); U.uJaw.value = now.jaw;
-      U.uTurn.value.set(now.nod + idle * Math.sin(clock * .9) * .012, now.yaw + idle * Math.sin(clock * .53) * .02, now.roll + idle * Math.sin(clock * .41) * .012);
+      const turn = [now.nod + idle * Math.sin(clock * .9) * .012, now.yaw + idle * Math.sin(clock * .53) * .02, now.roll + idle * Math.sin(clock * .41) * .012];
+      if (rig) rig.update(dt, { mood: mind, strength: force, point: this.point, raise: this.raise, table: this.table, turn, still, jump }); else U.uTurn.value.set(...turn);
     },
   };
 }
