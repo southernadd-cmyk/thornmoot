@@ -25,3 +25,16 @@ test('each new law is explained, with the power it really brings', () => {
     const rng = makeRng(seed); for (let n = 0; !s.over && n < 500; n++) { const c = s.screen().choices.filter(c => c.move && !['ask', 'say'].includes(c.move.k)); s.move(c[Math.floor(rng() * c.length)].move); } }
   assert.deepEqual([...seen].map(String).sort(), ['banish', 'null', 'peek']);
 });
+
+test('the vote names the player as yourself', () => {
+  const asked = new Set();
+  for (let seed = 1; seed < 40 && asked.size < 2; seed++) {
+    const s = new Session({ seed, role: 0 });
+    for (let n = 0; n < 200 && !s.over && asked.size < 2; n++) {
+      const x = s.screen(), c = x.choices[0];
+      if (/Do you vote/.test(x.text)) { const you = /chooses you as Steward/.test(x.text); asked.add(you); assert.match(x.text, you ? /vote yourself in\?/ : /vote them in\?/); }
+      if (c.move) s.move(c.move); else s.sub = c.sub;
+    }
+  }
+  assert.equal(asked.size, 2);
+});

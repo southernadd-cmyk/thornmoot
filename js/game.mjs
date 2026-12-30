@@ -78,6 +78,7 @@ function draw(same = false) {
 }
 function tags(g, f) {
   $('tags').replaceChildren(...(!stage || !g || f || now.hand || now.sheet ? [] : FOLK.flatMap((p, i) => { if (!g.alive[i] || (!i && typeof world.votes?.[0] !== 'boolean')) return []; const b = document.createElement('b'), job = g.phase === 'over' ? ['', 'Thornsworn', 'Briar King'][g.roles[i]] : world.speaker === i ? 'Speaker' : world.steward === i ? 'Steward' : ''; b.dataset.seat = i; const [x, y] = stage.at(i); b.style.left = x * 100 + '%'; b.style.top = y * 100 + '%'; b.textContent = p.name; if (job) { const s = document.createElement('small'); s.textContent = job; b.append(s); } return [b]; })));
+  const end = $('stage').getBoundingClientRect().bottom - 4; for (const b of $('tags').children) { const over = b.getBoundingClientRect().bottom - end; if (over > 0) b.style.top = b.offsetTop - over + 'px'; } // a shallow picture still shows whole names
 }
 new ResizeObserver(() => now && tags(ui === 'play' ? session.moot.g : null, now.focus)).observe($('view'));
 new ResizeObserver(() => now?.sheet && paper(now.sheet)).observe($('stage'));
