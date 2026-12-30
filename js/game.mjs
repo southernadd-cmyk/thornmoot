@@ -1,8 +1,8 @@
 // The page: draws a session's screens, runs the switch scanner and speech, keeps the save.
-import { Session } from './session.mjs';
+import { Session, RULES } from './session.mjs';
 import { Lesson, PARTS } from './lesson.mjs';
 import { FOLK } from './folk.mjs';
-import { makeStage } from './stage.mjs';
+import { TALE } from './tale.mjs';
 import { createSound, WORDS, mumbleTime } from './sound.mjs';
 
 const $ = id => document.getElementById(id), store = GameStore.createStore(GameStore.profileFrom(location.search, window), localStorage), saved = store.read('prefs') || {};
@@ -21,7 +21,7 @@ const keep = () => store.write('prefs', { scan: prefs, voice, sound: loud, learn
 
 function highlight(st) {
   const on = st.items[st.index]; $('menu').querySelectorAll('button').forEach(b => b.classList.toggle('sel', !!on && b.dataset.id === on.id));
-  const c = on && now.choices.find(c => c.id === on.id); $('tags').querySelectorAll('b').forEach(b => b.classList.toggle('sel', !!c && c.seat !== undefined && +b.dataset.seat === c.seat));
+  const c = on && now.choices.find(c => c.id === on.id); $('sheet').querySelectorAll('tr').forEach(r => r.classList.toggle('sel', !!c?.seat && +r.dataset.seat === c.seat)); $('tags').querySelectorAll('b').forEach(b => b.classList.toggle('sel', !!c && c.seat !== undefined && +b.dataset.seat === c.seat));
   const deck = now.hand || [], voting = ui === 'play' && !session.sub && session.moot.g.phase === 'vote' && session.page === null;
   stage?.preview({ seat: c?.seat || 0, lift: c?.card === undefined ? null : deck.lastIndexOf(c.card), mine: voting && c && ['yes', 'no'].includes(c.id) ? c.id === 'yes' : undefined });
   help(st);
@@ -29,19 +29,31 @@ function highlight(st) {
 function help(st = scan.state) { $('help').textContent = touch ? 'Tap what you want.' : prefs.mode !== 'auto' ? 'Next switch moves. Select switch chooses. Hold Next switch to go back.' : st.parked ? 'Parked. Press your switch to start.' : st.braked ? 'Paused. Next switch: carry on. Select switch: choose.' : 'Wait for the highlight, then press your switch.'; }
 
 const PAGES = [
+  RULES.sides, RULES.laws,
   ['How it works', 'Each round one goblin is Speaker and picks a Steward. Everyone votes. If they get in, the Speaker draws three laws, throws one away, and the Steward puts up one of the other two.'],
-  ['Hearth and Thorn', 'The pile holds 6 Hearth laws and 11 Thorn. Only the two in charge see the hand, and either may lie about it. Five Hearth laws save the town. Six Thorn laws end it.'],
-  ['The Briar King', 'Two goblins are on the Thorn side: the King and one who serves him. After three Thorn laws, voting the King in as Steward loses the town at once. Later Thorn laws let the Speaker banish someone.'],
-  ['Asking questions', 'You may ask two questions a round. Every reason a goblin gives really happened, so check it against the record. Liars have to keep their stories straight. Some of them can\'t.'],
+  ['The pile', 'It holds 6 Hearth laws and 11 Thorn, so an honest pair can be forced to put up a Thorn law. Only those two see the hand, and either may lie about it.'],
+  RULES.powers,
+  ['Asking questions', 'You may ask two questions a round. Every reason a goblin gives really happened, so check it against your notebook. Liars have to keep their stories straight. Some of them can\'t.'],
   ['Credits', 'Adapted from Secret Hitler by Mike Boxleiter, Tommy Maranges and Mac Schubert (secrethitler.com), who did not make or endorse this version. Free under the Creative Commons BY-NC-SA 4.0 licence. Goblin models by Polyy.ai.'],
 ];
+let after = 'title'; // where the story leads
 function screens() {
-  const go = (id, label, to, note) => ({ id, label, note, run: () => { ui = to; draw(); } }), start = role => () => { session = new Session({ seed: crypto.getRandomValues(new Uint32Array(1))[0], role }); ui = 'play'; learnt = true; keep(); save(); draw(); }, lesson = { id: 'learn', label: 'Guided first moot', note: 'Three rounds, with help', run() { session = new Lesson(); ui = 'play'; draw(); } };
-  if (ui === 'title') { const kept = store.read('run'), old = kept?.v === 2 ? kept : null; return { title: 'Thornmoot', text: 'Six goblins run the town. One of them is the tyrant it buried, wearing a borrowed face. There is never a hurry.', choices: [...(old ? [{ id: 'on', label: 'Carry on', run() { try { session = new Session(old); ui = 'play'; } catch { store.remove('run'); } draw(); } }] : []), ...(learnt || old ? [go('new', 'New moot', 'new'), lesson] : [lesson, go('new', 'New moot', 'new')]), go('how', 'How to play', 'how0'), go('set', 'Settings', 'set'), ...(bridge.embedded ? [{ id: 'exit', label: 'Leave the game', run: () => bridge.exit() }] : [])] }; }
+  const go = (id, label, to, note) => ({ id, label, note, run: () => { ui = to; draw(); } }), start = role => () => { session = new Session({ seed: crypto.getRandomValues(new Uint32Array(1))[0], role }); ui = 'play'; learnt = true; keep(); save(); draw(); }, lesson = { id: 'learn', label: 'Guided first moot', note: learnt ? 'Three rounds, with help' : 'The story, then three rounds with help', run() { if (!learnt && ui === 'title') { after = 'learn'; ui = 'tale0'; } else { session = new Lesson(); ui = 'play'; } draw(); } }, story = { id: 'story', label: 'The story', note: 'What happened here', run() { after = 'title'; ui = 'tale0'; draw(); } };
+  if (ui === 'title') { const kept = store.read('run'), old = kept?.v === 2 ? kept : null; return { title: 'Thornmoot', text: 'Six goblins run the town. One of them is the tyrant it buried, wearing a borrowed face. There is never a hurry.', choices: [...(old ? [{ id: 'on', label: 'Carry on', run() { try { session = new Session(old); ui = 'play'; } catch { store.remove('run'); } draw(); } }] : []), ...(learnt || old ? [go('new', 'New moot', 'new'), lesson] : [lesson, go('new', 'New moot', 'new')]), story, go('how', 'How to play', 'how0'), go('set', 'Settings', 'set'), ...(bridge.embedded ? [{ id: 'exit', label: 'Leave the game', run: () => bridge.exit() }] : [])] }; }
   if (ui === 'new') return { title: 'Which side?', text: 'Let the draw decide, or choose for yourself.', choices: [{ id: 'any', label: 'Deal me in', note: 'Any side, most often Hearthfolk', run: start(null) }, { id: 'r0', label: 'Hearthfolk', note: 'Find the King', run: start(0) }, { id: 'r1', label: 'The Thornsworn', note: 'Serve him quietly', run: start(1) }, { id: 'r2', label: 'The Briar King', note: 'Seem kind', run: start(2) }, go('back', 'Back', 'title')] };
+  if (ui.startsWith('tale')) { const i = +ui.slice(4), [title, text, hall] = TALE[i], on = after === 'learn', out = { ...lesson, id: 'start', label: 'Take your seat', note: 'Three rounds, with help' }; return { title, text, hall, choices: [...(i < TALE.length - 1 ? [go('next' + i, 'Next', 'tale' + (i + 1)), on ? { ...out, id: 'skip', label: 'Skip the story', note: '' } : null] : [on ? out : null]).filter(Boolean), go('back', 'Back to title', 'title')] }; }
   if (ui.startsWith('how')) { const i = +ui.slice(3); return { title: PAGES[i][0], text: PAGES[i][1], choices: [...(i < PAGES.length - 1 ? [go('next' + i, 'Next', 'how' + (i + 1))] : []), go('back', 'Back to title', 'title')] }; }
   if (ui === 'set') { const flip = (id, label, note, f) => ({ id, label, note, run() { f(); keep(); scan.prefsChanged(); draw(true); } }), turn = (l, v) => l[(l.indexOf(v) + 1) % l.length]; return { title: 'Settings', text: '', choices: [flip('mode', prefs.mode === 'auto' ? 'One switch' : 'Two switches', prefs.mode === 'auto' ? 'The highlight moves by itself' : 'Next switch moves, Select switch chooses', () => { prefs.mode = prefs.mode === 'auto' ? 'manual' : 'auto'; }), flip('speed', `Scan speed: ${prefs.interval / 1000} seconds`, '', () => { prefs.interval = turn(ScanCore.INTERVALS, prefs.interval); }), flip('speech', `Speech: ${voice.enabled ? 'on' : 'off'}`, 'Reads everything aloud', () => { voice.enabled = !voice.enabled; }), flip('sound', `Sound: ${loud.on ? 'on' : 'off'}`, loud.on ? 'Choose to mute everything but speech' : 'Everything but speech is muted', () => { loud.on = !loud.on; sound.change(); }), flip('music', `Music: ${WORDS[loud.music]}`, 'Quiet old tunes', () => { loud.music = (loud.music + 1) % 4; sound.change(); }), flip('fx', `Voices and table: ${WORDS[loud.fx]}`, 'Mutters, votes and the fire', () => { loud.fx = (loud.fx + 1) % 4; sound.change(); if (loud.fx) sound.play('nail'); }), ...(session && back === 'play' ? [{ id: 'quit', label: 'Stop for now', note: 'Carry on later from the title', run() { ui = back = 'title'; draw(); } }] : []), session && back === 'play' ? { id: 'back', label: 'Back to the moot', run() { ui = 'play'; back = 'title'; draw(); } } : go('back', 'Back', 'title')] }; }
   const s = session.screen(); return { ...s, choices: s.choices.map(c => ({ ...c, run() { if (c.ui === 'set') { back = 'play'; ui = 'set'; } else if (c.ui) { if (session.lesson) { learnt = true; keep(); } else store.remove('run'); ui = c.ui; } else if (c.move) { session.move(c.move); save(); } else session.sub = c.sub; draw(); } })) };
+}
+// The notebook's paper, laid over the picture. Speech reads the same things from `say`.
+function paper(d) {
+  const box = $('sheet'), el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }; box.hidden = !d; box.replaceChildren(); if (!d) return;
+  if (d.kind === 'grid') {
+    const n = box.clientWidth < 640 ? 7 : 14, from = Math.max(0, d.rounds.length - n), t = el('table'), head = el('tr'); head.append(el('th', 'Round')); for (const r of d.rounds.slice(from)) { const h = el('th', r.n, r.law === null ? '' : r.law ? 'hl' : 'tl'); h.append(el('small', r.law === null ? 'none' : r.law ? 'Hearth' : 'Thorn')); head.append(h); } t.append(head);
+    for (const r of d.rows) { const tr = el('tr', '', r.out ? 'out' : ''), name = el('th', r.name); tr.dataset.seat = r.seat; if (r.mark || r.out) name.append(el('small', [r.out ? 'Banished' : '', r.mark].filter(Boolean).join(', '))); tr.append(name); for (const c of r.cells.slice(from)) { const td = el('td', c.v === null ? '' : c.v ? 'Y' : 'N', c.v === false ? 'no' : ''); if (c.job) td.append(el('i', c.job)); if (c.bad) td.append(el('b', '!')); tr.append(td); } t.append(tr); } box.append(t);
+  } else { const wrap = el('div', '', 'parts'); for (const [h, l] of d.parts) { const s = el('section'); s.append(el('h2', h), ...l.map(x => el('p', x))); wrap.append(s); } box.append(wrap); }
+  let size = 24; do box.style.fontSize = size + 'px'; while ((box.scrollHeight > box.clientHeight || box.scrollWidth > box.clientWidth) && --size > 10);
 }
 function save() { if (session.lesson) return; if (session.over) store.remove('run'); else store.write('run', session.save()); }
 
@@ -55,21 +67,22 @@ function draw(same = false) {
   $('title').textContent = now.title; $('text').textContent = now.text; if (now.tip) { const t = document.createElement('span'); t.className = 'tip'; t.textContent = now.tip; $('text').append(t); } $('text').scrollTop = 0;
   const pips = (n, of, cls, word, dash = () => false) => `<span class="${cls}">${word} ${n} of ${of} ${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}${dash(i) ? ' power' : ''}"></i>`).join('')}</span>`;
   $('board').innerHTML = (now.part ? `<span class="l">Lesson ${now.part} of ${PARTS}</span>` : '') + (g ? pips(g.H, 5, 'h', 'Hearth') + pips(g.T, 6, 't', 'Thorn', i => i >= 2) + pips(g.unrest, 3, 'u', 'Unrest') : '');
-  const f = now.focus; stage?.set({ focus: f ? f.seat : null, mood: f?.mood, look: f?.look, talk: !!f?.talk, pair: now.pair || null, aside: now.aside, alive: g?.alive, world: world = g ? session.tableau() : { H: 0, T: 0, unrest: 0, alive: Array(6).fill(true) } });
+  const f = now.focus; stage?.set({ focus: f ? f.seat : null, mood: f?.mood, look: f?.look, talk: !!f?.talk, pair: now.pair || null, aside: now.aside, alive: g?.alive, world: world = g ? session.tableau() : { H: 0, T: 0, unrest: 0, alive: Array(6).fill(true), ...now.hall } });
   const menu = $('menu'); menu.replaceChildren(...now.choices.map(c => { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = c.id; b.append(c.label); if (c.note) { const s = document.createElement('small'); s.textContent = c.note; b.append(s); } b.onclick = e => { if (e.detail) { touch = true; sound.tap(); c.run(); } }; return b; }));
-  tags(g, f); // once the choices have set the picture's height
+  document.body.classList.toggle('reading', !!now.sheet); paper(now.sheet); tags(g, f); // once the choices have set the picture's height
   const items = now.choices.map(c => ({ id: c.id, label: c.label, speak: c.note ? `${c.label}. ${c.note}` : c.label, activate() { sound.tap(); c.run(); } }));
   window.thornmoot = { get sound() { return sound.state; } }; // for tools/check-browser.cjs
-  if (same) scan.update(items); else scan.open(items, { say: [now.title + '.', now.text, now.tip].filter(Boolean).join(' ') });
+  if (same) scan.update(items); else scan.open(items, { say: [now.title + '.', now.text, now.say, now.tip].filter(Boolean).join(' ') });
   clearTimeout(draw.quiet); if (f?.talk) draw.quiet = setTimeout(() => stage?.hush(), voice.enabled ? 900 + (now.said || now.text).length * 55 : mumbleTime(now.said || now.text) * 1000);
   sound.mood(!play || g.T < 3 ? (play ? 'moot' : ui === 'set' && back === 'play' ? sound.state.mood : 'title') : 'danger', g ? g.H : 0); if (!same) sound.fresh(); if (play && !same) hear();
 }
 function tags(g, f) {
-  $('tags').replaceChildren(...(!stage || !g || f || now.hand ? [] : FOLK.flatMap((p, i) => { if (!g.alive[i] || (!i && typeof world.votes?.[0] !== 'boolean')) return []; const b = document.createElement('b'), job = g.phase === 'over' ? ['', 'Thornsworn', 'Briar King'][g.roles[i]] : world.speaker === i ? 'Speaker' : world.steward === i ? 'Steward' : ''; b.dataset.seat = i; const [x, y] = stage.at(i); b.style.left = x * 100 + '%'; b.style.top = y * 100 + '%'; b.textContent = p.name; if (job) { const s = document.createElement('small'); s.textContent = job; b.append(s); } return [b]; })));
+  $('tags').replaceChildren(...(!stage || !g || f || now.hand || now.sheet ? [] : FOLK.flatMap((p, i) => { if (!g.alive[i] || (!i && typeof world.votes?.[0] !== 'boolean')) return []; const b = document.createElement('b'), job = g.phase === 'over' ? ['', 'Thornsworn', 'Briar King'][g.roles[i]] : world.speaker === i ? 'Speaker' : world.steward === i ? 'Steward' : ''; b.dataset.seat = i; const [x, y] = stage.at(i); b.style.left = x * 100 + '%'; b.style.top = y * 100 + '%'; b.textContent = p.name; if (job) { const s = document.createElement('small'); s.textContent = job; b.append(s); } return [b]; })));
 }
 new ResizeObserver(() => now && tags(ui === 'play' ? session.moot.g : null, now.focus)).observe($('view'));
+new ResizeObserver(() => now?.sheet && paper(now.sheet)).observe($('stage'));
 addEventListener('keydown', e => { if (e.ctrlKey || e.altKey || e.metaKey) return; sound.wake(); if (scan.keyDown(e.code, e.repeat)) { touch = false; e.preventDefault(); } });
 addEventListener('keyup', e => { if (scan.keyUp(e.code)) e.preventDefault(); });
 addEventListener('blur', () => scan.clearKeys()); document.addEventListener('visibilitychange', () => { scan.visibility(); sound.hidden(document.hidden); }); addEventListener('pointerup', () => sound.wake());
 bridge.start(); show(bridge.display); draw();
-makeStage($('view')).then(s => { stage = s; stage.ready(); show(display); draw(true); document.body.dataset.ready = '1'; }).catch(e => { console.error(e); document.body.dataset.ready = 'plain'; }); // the game plays on without a picture
+(async () => { const { openStage } = await import('./stage.mjs'); /* the menu never waits for the picture */ stage = openStage($('view')); stage.ready(); show(display); draw(true); await stage.loaded; document.body.dataset.ready = '1'; })().catch(e => { console.error(e); document.body.dataset.ready = 'plain'; }); // the game plays on without a picture

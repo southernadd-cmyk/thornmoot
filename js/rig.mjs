@@ -90,7 +90,7 @@ const MOVES = {
   drum(a, t) { const b = burst(t, 2.2, 2.6); for (const x of a) for (let f = 1; f < 5; f++) x[12 + f] += Math.max(0, Math.sin(t * 9 - f * .9)) * b * .35; },
 };
 
-export function makeRig(geometry, model, chin, id) {
+export function makeRig(model, chin, id) {
   const J = JOINTS[model], bones = BONES.map(name => Object.assign(new THREE.Bone(), { name })), by = Object.fromEntries(bones.map(b => [b.name, b]));
   const S0 = V(...J.shoulder), E0 = V(...J.elbow), W0 = V(...J.wrist), u0 = E0.clone().sub(S0), f0 = W0.clone().sub(E0), n0 = u0.clone().cross(f0), uB = basis(u0, n0).invert(), fB = basis(f0, n0).invert(), F = J.fingers.map(f => f.map(q => V(...q)));
   const aim0 = F[1][2].clone().add(F[2][2]).multiplyScalar(.5).sub(W0).normalize(), palm0 = F[4][0].clone().sub(W0).cross(F[1][0].clone().sub(W0)).normalize(), hB = basis(aim0, palm0).invert(), palmN = palm0.clone().addScaledVector(aim0, -palm0.dot(aim0)).normalize();

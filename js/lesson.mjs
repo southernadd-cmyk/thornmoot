@@ -33,12 +33,14 @@ export class Lesson extends Session {
       case 'ask': return { ...s, part: 3, text: '', tip: 'Pick either one, and watch their face as they answer.', choices: s.choices.filter(c => c.id === 'back' || pair.includes(c.seat)) };
       case 'what': return { ...s, part: 3, text: '', tip: 'Any of these is worth asking.', choices: [...questions(moot, sub.t).filter(q => ASK.includes(q.id)).map(q => ({ id: q.id, label: q.text, move: { k: 'ask', t: sub.t, q: q.id } })), ...only('back')] };
       case 'answer': { const o = pair.find(i => i !== sub.t); return { ...s, part: 3, tip: { again: 'Liars find a story harder to tell twice. Honest goblins get flustered too, so it\'s a clue and not proof.', king: 'Everybody says no to that one. The face may tell you more.' }[sub.q.id] || 'When a goblin gives you a reason, it really happened. What they make of it is up to them.', choices: [...(this.asked < 2 ? [{ id: 'other', label: `Ask ${who(o)}`, sub: { k: 'what', t: o } }] : []), ...only('back')] }; }
-      case 'book': this.read = true; return { ...s, part: 5, tip: 'Each line is one round: who sat, which law went up, and what they said about it.', choices: only('back') };
+      case 'book': this.read = true; return { ...s, part: 5, tip: 'Each row is a goblin and each column is a round. Choose one of these two to see what doesn\'t add up.', choices: s.choices.filter(c => pair.includes(c.seat) || c.id === 'back') };
+      case 'page': return { ...s, part: 5, tip: 'Mark anyone you suspect, so that you don\'t have to remember.', choices: only('mark', 'back') };
+      case 'mark': return { ...s, part: 5, tip: 'You can change it whenever you like.', choices: only('mtrust', 'msuspect', 'mking', 'back') };
     }
-    if (page === 'deal') return { ...s, part: 1, title: 'Your first moot', text: 'This is a real moot, but a short one: three rounds, with help. You are Hearthfolk, and so are three others. Of the two left, one is the Briar King in a borrowed face and one is helping him. Can you tell which?' };
+    if (page === 'deal') return { ...s, part: 1, title: 'Your first moot', text: 'There are two sides. Hearth is the town: you and three others. Thorn is the Briar King, in a borrowed face, and his helper. They pretend to be on your side. Can you tell who they are?', tip: 'Every round puts up one law, and each law is a point for one side. Five Hearth laws win it for the town. Six Thorn laws win it for the King.' };
     if (page === 'news') {
       if (round === 2) return this.asked ? { ...s, part: 3, tip: 'In a real moot you can ask two questions every round. Go on when you\'re ready.', choices: only('go', ...(this.asked < 2 ? ['ask'] : [])) } : { ...s, part: 2, tip: `A Speaker draws three laws and passes on two. ${who(pair[0])} and ${who(pair[1])} tell stories that don't fit, so somebody is lying. Ask about it.`, choices: only('ask') };
-      if (round === 3) return this.read ? { ...s, part: 5, tip: 'One more round. Go on.', choices: only('go', 'book') } : { ...s, part: 5, tip: 'The record keeps every law and story, so you don\'t have to. Have a look.', choices: only('book') };
+      if (round === 3) return this.read ? { ...s, part: 5, tip: 'One more round. Go on.', choices: only('go', 'book') } : { ...s, part: 5, tip: 'Your notebook keeps every vote, law and story. Have a look.', choices: only('book') };
       return { ...s, part: 6, tip: 'A real moot goes on until one side wins. So, who was lying?', choices: [{ ...only('go')[0], label: 'Show me' }] };
     }
     switch (g.phase) {

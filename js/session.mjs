@@ -2,17 +2,26 @@
 // tests can play it, and a saved game is only a seed and the list of moves made.
 import { Moot } from './moot.mjs';
 import { FOLK } from './folk.mjs';
+import { TOWN } from './tale.mjs';
+import { MARKS, conflicts, grid, page } from './notebook.mjs';
 import { questions, answer, aside, canAsk, amount, challenge, reply } from './talk.mjs';
 import { eligible, claimsS, claimsR, canAskVeto, askVeto, implied, powerAt, living } from './rules.mjs';
 
 const who = i => FOLK[i].name, inline = i => i ? who(i) : 'you', ROLE = ['Hearthfolk', 'the Thornsworn', 'the Briar King'];
 export const QUESTIONS = 2; // questions the player may ask in each round
+// What the two sides and the laws are, in the same words wherever the player meets them.
+export const RULES = {
+  sides: ['Hearth and Thorn', 'These are the two sides. Hearth is the town: four of the six goblins. Thorn is the Briar King and his one helper. Hearth doesn\'t know who they are. Thorn goblins pretend to be Hearth.'],
+  laws: ['What laws do', 'A law is a point for one side. Hearth wins with five Hearth laws, or by banishing the King. Thorn wins with six Thorn laws. Once three Thorn laws are up, Thorn also wins if the King is voted in as Steward.'],
+  powers: ['Thorn law powers', 'Some Thorn laws give that round\'s Speaker a power, whichever side they are on.\n3rd: look at the next three laws.\n4th and 5th: banish a goblin.\nAfter the 5th, a Steward may ask to burn both laws.\nHearth laws have no powers.'],
+};
+const NTH = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'], FOR = ['A point for the King', 'A point for the town'];
 const list = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1);
 
 export class Session {
   constructor({ seed, role = null, moves = [] }) {
     this.seed = seed; this.role = role; this.moves = []; this.moot = new Moot({ seed, role }); this.news = []; this.asked = 0; this.sub = null; this.page = 'deal'; this.round = 1; this.focus = null;
-    this.cues = []; for (const m of moves) this.move(m); this.sub = null; this.cues = [];
+    this.marks = {}; this.cues = []; for (const m of moves) this.move(m); this.sub = null; this.cues = [];
   }
   save() { return { v: 2, seed: this.seed, role: this.role, moves: this.moves }; }
   get over() { return this.moot.g.phase === 'over'; }
@@ -20,7 +29,7 @@ export class Session {
 
   // Everything that changes the game goes through here, and is remembered.
   move(m) {
-    const { moot } = this, g = moot.g, v = moot.view; this.moves.push(m); this.sub = null; this.focus = null;
+    const { moot } = this, g = moot.g, v = moot.view; this.moves.push(m); if (m.k === 'mark') { this.marks[m.t] = m.m; this.sub = { k: 'page', t: m.t }; return; } this.sub = null; this.focus = null;
     switch (m.k) {
       case 'go': this.news = []; if (this.page === 'news' && this.query) { this.page = 'asked'; return; } this.page = this.query = null; break;
       case 'reply': { this.took = reply(moot, this.query, m.id); moot.tell(this.took.events, v); this.query = null; this.page = 'took'; return; }
@@ -55,8 +64,8 @@ export class Session {
       case 'vote': { const yes = e.votes.flatMap((y, i) => y ? [i] : []), no = e.votes.flatMap((y, i) => y === false ? [i] : []), names = l => l.length ? list(l.map(inline)) : 'nobody';
         return `${e.passed ? 'Voted in' : 'Voted down'}, ${yes.length} to ${no.length}. Yes: ${names(yes)}. No: ${names(no)}.${e.passed ? '' : g.unrest ? ` The crowd outside is restless: ${g.unrest} of 3.` : ''}`; }
       case 'notKing': return `${S(e.seat)} ${e.seat ? 'is' : 'are'} not the Briar King. Everyone breathes out.`;
-      case 'chaos': return `The crowd has had enough and nails up the top law itself. It is a ${e.card ? 'Hearth' : 'Thorn'} law.`;
-      case 'enact': return `A ${e.card ? 'Hearth' : 'Thorn'} law goes up.`;
+      case 'chaos': return `The crowd has had enough and nails up the top law itself. It is a ${e.card ? 'Hearth' : 'Thorn'} law: ${this.town(e.card)}. ${this.score(e.card)}`;
+      case 'enact': return `A ${e.card ? 'Hearth' : 'Thorn'} law goes up: ${this.town(e.card)}. ${this.score(e.card, e.s)}`;
       case 'claimS': return e.d === null ? `${S(e.s)} would rather not say what the pile held.` : `${S(e.s)} ${e.s ? 'says' : 'say'} the draw was ${amount(e.d)}.`;
       case 'claimR': return e.r === null ? `${S(e.c)} would rather not say what came across.` : `${S(e.c)} ${e.c ? 'says' : 'say'} ${amount(e.r)} came across.`;
       case 'peek': return `${S(e.s)} ${e.s ? 'looks' : 'look'} at the next three laws.`;
@@ -67,6 +76,14 @@ export class Session {
       case 'reshuffle': return `The pile is shuffled: ${e.hearth} Hearth and ${e.pile - e.hearth} Thorn.`;
     }
     return null;
+  }
+
+  town(card) { const { H, T } = this.moot.g; return card ? TOWN.hearth[H] : TOWN.thorn[T]; }
+  // Where a new law leaves things. s: the Speaker, who gets any power; the crowd's own laws bring none.
+  score(card, s = null) {
+    const { H, T, winner } = this.moot.g; if (card) return `That is ${H} of 5 for the town.`;
+    const p = !winner && s !== null && powerAt(T), who1 = s ? who(s) : 'you';
+    return `That is ${T} of 6 for the King.${p ? ` The ${NTH[T]} Thorn law lets ${who1} ${p === 'peek' ? 'look at the next three' : 'banish someone'}.` : ''}${!winner && T === 3 ? ' From now on, voting the King in as Steward loses the town.' : ''}${!winner && T === 5 ? ' From now on a Steward may ask to burn both laws.' : ''}`;
   }
 
   // What the room should show: the round being talked about, which on a news page is the one just finished.
@@ -81,7 +98,7 @@ export class Session {
     const { moot } = this, g = moot.g, v = moot.view, sub = this.sub, me = moot.minds[0], act = a => ({ k: 'act', a }), text = this.news.join(' ');
     const back = { id: 'back', label: 'Back', sub: null }, folk = canAsk(moot), role = g.roles[0];
     if (sub) {
-      if (sub.k === 'answer') return { title: `${who(sub.t)} answers`, text: `"${sub.q.x ? `What do you make of ${who(sub.q.x)}?` : sub.q.text}" ${sub.a.text}`, said: sub.a.text, focus: { seat: sub.t, mood: sub.a.mood, look: sub.a.look, talk: true }, choices: [...(this.asked < QUESTIONS ? [{ id: 'more', label: `Ask ${who(sub.t)} more`, sub: { k: 'what', t: sub.t } }, { id: 'ask', label: 'Ask someone else', sub: { k: 'ask' } }] : []), { id: 'back', label: 'Done', sub: null }] };
+      if (sub.k === 'answer') return { title: `${who(sub.t)} answers`, text: `"${sub.q.x ? `What do you make of ${who(sub.q.x)}?` : sub.q.text}" ${sub.a.text}`, said: sub.a.text, tip: sub.a.note, focus: { seat: sub.t, mood: sub.a.mood, look: sub.a.look, talk: true }, choices: [...(this.asked < QUESTIONS ? [{ id: 'more', label: `Ask ${who(sub.t)} more`, sub: { k: 'what', t: sub.t } }, { id: 'ask', label: 'Ask someone else', sub: { k: 'ask' } }] : []), { id: 'back', label: 'Done', sub: null }] };
       if (sub.k === 'ask') return { title: 'Ask who?', text: `You have ${QUESTIONS - this.asked === 1 ? 'one question' : 'two questions'} left this round.`, choices: [...folk.map(i => ({ id: 'f' + i, label: who(i), note: this.where(i), seat: i, sub: { k: 'what', t: i } })), back] };
       if (sub.k === 'what') { // five at a time, the most pointed first
         const all = questions(moot, sub.t), from = sub.from || 0, some = all.length <= 6 ? all : all.slice(from, from + 5);
@@ -91,13 +108,18 @@ export class Session {
       if (sub.k === 'speak') return { title: 'Tell the moot', text: 'They will weigh what you say by how far they trust you. It uses one of your questions.', choices: [{ id: 'accuse', label: 'I suspect someone', sub: { k: 'name', against: true } }, { id: 'vouch', label: 'I trust someone', sub: { k: 'name', against: false } }, back] };
       if (sub.k === 'name') return { title: sub.against ? 'I suspect someone' : 'I trust someone', text: '', choices: [...folk.map(i => ({ id: 'f' + i, label: who(i), note: this.where(i), seat: i, move: { k: 'say', x: i, against: sub.against } })), back] };
       if (sub.k === 'said') return { title: 'You have the floor', text: `You tell the moot you ${sub.against ? 'suspect' : 'trust'} ${who(sub.x)}. It is noted, in some cases literally.`, focus: { seat: sub.x, mood: sub.against ? 'shocked' : 'warm', look: 0 }, choices: [{ id: 'back', label: 'Go on', sub: null }] };
-      if (sub.k === 'book') { const all = moot.sittings, at = Math.max(0, sub.at ?? all.length - 4); return { title: 'The record', text: all.length ? all.slice(at, at + 4).map(x => `Round ${x.round}: ${who(x.s)} and ${inline(x.c)}, ${x.card ? 'Hearth' : 'Thorn'} law. Speaker says ${x.claimS === undefined || x.claimS === null ? 'nothing' : amount(x.claimS)} drawn; Steward says ${x.claimR === undefined || x.claimR === null ? 'nothing' : amount(x.claimR)} received.`).join('\n') : 'Nothing has gone up yet.', choices: [...(at > 0 ? [{ id: 'older', label: 'Older', sub: { k: 'book', at: Math.max(0, at - 4) } }] : []), ...(sub.at !== undefined ? [{ id: 'newest', label: 'Newest', sub: { k: 'book' } }] : []), { id: 'who', label: 'Who am I?', sub: { k: 'who' } }, { id: 'set', label: 'Settings', ui: 'set' }, back] }; }
-      if (sub.k === 'who') return { title: `You are ${ROLE[role]}`, text: this.brief(), choices: [back] };
+      if (sub.k === 'book') { const odd = FOLK.flatMap((_, i) => i ? [conflicts(moot, i).length] : []), sum = odd.filter(Boolean).length, any = moot.lastVote; return { title: 'Your notebook', text: any ? `Y and N are votes. Sp is Speaker, St is Steward. A red mark means their stories don't match.` : 'Votes, laws and stories will collect here, a round at a time.', say: any ? `${sum ? `${sum} of them have something that doesn't add up` : 'Nothing contradicts anything yet'}. Choose a goblin to read their page.` : '', sheet: grid(moot, this.marks), choices: [...FOLK.flatMap((f, i) => i ? [{ id: 'p' + i, label: f.name, note: [g.alive[i] ? null : 'Banished', this.marks[i] ? MARKS[this.marks[i]] : null, odd[i - 1] ? `${odd[i - 1]} ${odd[i - 1] === 1 ? 'doesn\'t' : 'don\'t'} add up` : null].filter(Boolean).join(', ') || 'No mark yet', seat: i, sub: { k: 'page', t: i } }] : []), { id: 'rounds', label: 'Round by round', sub: { k: 'rounds' } }, { id: 'more', label: 'Rules and settings', sub: { k: 'more' } }, back] }; }
+      if (sub.k === 'page') { const sheet = page(moot, sub.t, this.marks), mark = this.marks[sub.t]; return { title: `${who(sub.t)}'s page`, text: `Your mark: ${mark ? MARKS[mark] : 'none yet'}.`, say: sheet.parts.map(([h, l]) => `${h}. ${l.join(' ')}`).join(' '), sheet, choices: [{ id: 'mark', label: mark ? 'Change your mark' : 'Mark them', note: 'Only you see it', sub: { k: 'mark', t: sub.t } }, ...(this.asked < QUESTIONS && this.alive && g.alive[sub.t] && !this.over && this.page !== 'asked' ? [{ id: 'quiz', label: `Ask ${who(sub.t)}`, sub: { k: 'what', t: sub.t } }] : []), { id: 'nextp', label: 'Next goblin', sub: { k: 'page', t: sub.t % 5 + 1 } }, { ...back, label: 'Back to the notebook', sub: { k: 'book' } }] }; }
+      if (sub.k === 'mark') return { title: `Mark ${who(sub.t)}`, text: 'What do you think? Your mark goes beside their name wherever you choose somebody.', focus: { seat: sub.t, mood: 'wary', look: 0 }, choices: [...Object.entries(MARKS).map(([id, label]) => ({ id: 'm' + id, label, move: { k: 'mark', t: sub.t, m: id } })), { ...back, sub: { k: 'page', t: sub.t } }] };
+      if (sub.k === 'more') return { title: 'Rules and settings', text: '', choices: [{ id: 'who', label: 'Who am I?', sub: { k: 'who' } }, { id: 'rules', label: 'Sides and powers', sub: { k: 'rules', page: 'sides' } }, { id: 'set', label: 'Settings', ui: 'set' }, { ...back, sub: { k: 'book' } }] };
+      if (sub.k === 'rounds') { const all = moot.sittings, at = Math.max(0, sub.at ?? all.length - 4); return { title: 'Round by round', text: all.length ? all.slice(at, at + 4).map(x => `Round ${x.round}: ${who(x.s)} and ${inline(x.c)}, ${x.card ? 'Hearth' : 'Thorn'} law. Speaker says ${x.claimS === undefined || x.claimS === null ? 'nothing' : amount(x.claimS)} drawn; Steward says ${x.claimR === undefined || x.claimR === null ? 'nothing' : amount(x.claimR)} received.`).join('\n') : 'Nothing has gone up yet.', choices: [...(at > 0 ? [{ id: 'older', label: 'Older', sub: { k: 'rounds', at: Math.max(0, at - 4) } }] : []), ...(sub.at !== undefined ? [{ id: 'newest', label: 'Newest', sub: { k: 'rounds' } }] : []), { ...back, sub: { k: 'book' } }] }; }
+      if (sub.k === 'rules') { const next = { sides: 'laws', laws: 'powers' }[sub.page]; return { title: RULES[sub.page][0], text: RULES[sub.page][1], choices: [...(next ? [{ id: 'next', label: 'Next', note: RULES[next][0], sub: { k: 'rules', page: next } }] : []), { ...back, sub: { k: 'more' } }] }; }
+      if (sub.k === 'who') return { title: `You are ${ROLE[role]}`, text: this.brief(), choices: [{ ...back, sub: { k: 'more' } }] };
     }
-    const extras = this.alive && !this.over ? [...(this.asked < QUESTIONS ? [{ id: 'ask', label: 'Ask a question', sub: { k: 'ask' } }, { id: 'speak', label: 'Tell the moot', sub: { k: 'speak' } }] : []), { id: 'book', label: 'The record', sub: { k: 'book' } }] : [];
+    const extras = this.alive && !this.over ? [...(this.asked < QUESTIONS ? [{ id: 'ask', label: 'Ask a question', sub: { k: 'ask' } }, { id: 'speak', label: 'Tell the moot', sub: { k: 'speak' } }] : []), { id: 'book', label: 'Notebook', sub: { k: 'book' } }] : [];
     if (this.page === 'deal') return { title: `You are ${ROLE[role]}`, text: this.brief(), choices: [{ id: 'go', label: 'Take your seat', move: { k: 'go' } }] };
     if (this.page === 'news') return { title: this.alive ? 'The moot so far' : 'From the gallery', text, aside: this.focus, choices: [{ id: 'go', label: 'Go on', move: { k: 'go' } }, ...extras] };
-    if (this.page === 'asked') { const q = this.query; return { title: `${who(q.seat)} asks you`, text: `"${q.text}"`, said: q.text, focus: { seat: q.seat, mood: { clash: 'cross', contra: 'cross', king: 'wary' }[q.kind] || 'calm', look: 0, talk: true }, choices: [...q.options.map(o => ({ id: o.id, label: o.label, move: { k: 'reply', id: o.id } })), { id: 'book', label: 'The record', sub: { k: 'book' } }] }; }
+    if (this.page === 'asked') { const q = this.query; return { title: `${who(q.seat)} asks you`, text: `"${q.text}"`, said: q.text, focus: { seat: q.seat, mood: { clash: 'cross', contra: 'cross', king: 'wary' }[q.kind] || 'calm', look: 0, talk: true }, choices: [...q.options.map(o => ({ id: o.id, label: o.label, move: { k: 'reply', id: o.id } })), { id: 'book', label: 'Notebook', sub: { k: 'book' } }] }; }
     if (this.page === 'took') { const r = this.took; return { title: `${who(r.seat)} listens`, text: `You: "${r.said}." ${who(r.seat)}: "${r.text}"`, said: r.text, focus: { seat: r.seat, mood: r.mood, look: r.look, talk: true }, choices: [{ id: 'go', label: 'Go on', move: { k: 'go' } }] }; }
     if (this.page === 'end') { const won = (g.winner === 'thorn') === (role > 0), K = g.roles.indexOf(2), W = g.roles.indexOf(1);
       const how = { laws: g.winner === 'hearth' ? 'Five Hearth laws are up. The town keeps its fires.' : 'Six Thorn laws are up, and the briars come in under the doors.', crowned: `The Steward's chair was all it took. ${who(K)} ${K ? 'stands' : 'stand'} up and the crown is already on.`, banished: `${who(K)} ${K ? 'was' : 'were'} the Briar King, and the gate is shut behind ${K ? FOLK[K].them : 'you'}.` }[g.why];
@@ -106,25 +128,25 @@ export class Session {
     switch (g.phase) {
       case 'nominate': return { title: 'You are Speaker', text: `${text} Choose a Steward to sit with you.${g.T >= 3 ? ' If the Briar King takes that chair now, the town is lost.' : ''}`.trim(), choices: [...eligible(g).map(i => ({ id: 'f' + i, label: who(i), note: this.where(i), seat: i, move: act({ type: 'nominate', seat: i }) })), ...extras] };
       case 'vote': return { title: s ? `${who(s)} is Speaker` : 'You are Speaker', text: `${s ? `${who(s)} chooses ${inline(c)} as Steward.` : `You have chosen ${who(c)} as Steward.`} Do you vote them in?${g.T >= 3 ? ' If the Steward is the Briar King, the town is lost.' : ''}${g.unrest === 2 ? ' One more refusal and the crowd acts.' : ''}`, pair: [s, c], choices: [{ id: 'yes', label: 'Vote yes', move: { k: 'vote', v: true } }, { id: 'no', label: 'Vote no', move: { k: 'vote', v: false } }, ...extras] };
-      case 'discard': return { title: 'Three laws', text: `${text} You draw ${laws(hand)}. Throw one away. ${who(c)} gets the other two.`, hand: [...hand], choices: [...new Set(hand)].sort((a, b) => b - a).map(x => ({ id: 'd' + x, label: `Throw away a ${x ? 'Hearth' : 'Thorn'} law`, card: x, move: act({ type: 'discard', card: x }) })) };
-      case 'enact': return { title: 'Two laws', text: `${text} ${who(s)} hands you ${laws(hand)}. Put one up.`, hand: [...hand], choices: [...[...new Set(hand)].sort((a, b) => b - a).map(x => ({ id: 'e' + x, label: `Put up a ${x ? 'Hearth' : 'Thorn'} law`, card: x, move: act({ type: 'enact', card: x }) })), ...(canAskVeto(g) ? [{ id: 'veto', label: 'Ask to burn both', move: { k: 'askVeto' } }] : [])] };
+      case 'discard': return { title: 'Three laws', text: `${text} You draw ${laws(hand)}. Throw one away. ${who(c)} gets the other two.`, hand: [...hand], choices: [...new Set(hand)].sort((a, b) => b - a).map(x => ({ id: 'd' + x, label: `Throw away a ${x ? 'Hearth' : 'Thorn'} law`, note: FOR[x], card: x, move: act({ type: 'discard', card: x }) })) };
+      case 'enact': return { title: 'Two laws', text: `${text} ${who(s)} hands you ${laws(hand)}. Put one up.`, hand: [...hand], choices: [...[...new Set(hand)].sort((a, b) => b - a).map(x => ({ id: 'e' + x, label: `Put up a ${x ? 'Hearth' : 'Thorn'} law`, note: FOR[x], card: x, move: act({ type: 'enact', card: x }) })), ...(canAskVeto(g) ? [{ id: 'veto', label: 'Ask to burn both', move: { k: 'askVeto' } }] : [])] };
       case 'veto': return { title: 'Burn them?', text: `${who(c)} wants to burn both laws. You handed over ${laws(hand)}.`, choices: [{ id: 'yes', label: 'Agree', move: act({ type: 'veto', agree: true }) }, { id: 'no', label: 'Refuse', move: act({ type: 'veto', agree: false }) }] };
       case 'claimS': return { title: 'What did you draw?', text: `${text} The moot asks what you drew. The truth is ${amount(me.saw.d)}. You may say what you like.`, choices: this.truthFirst(claimsS(g.laid), me.saw.d).map(d => ({ id: 'c' + d, label: d === null ? 'I would rather not say' : cap(amount(d)), note: d === me.saw.d ? 'The truth' : d === null ? '' : `Means you passed on ${amount(implied(d))}`, move: act({ type: 'claimS', d }) })) };
       case 'claimR': return { title: 'What were you handed?', text: `${text} The moot asks what you were handed. The truth is ${amount(me.saw.p)}.`, choices: this.truthFirst(claimsR(g.laid), me.saw.p).map(r => ({ id: 'c' + r, label: r === null ? 'I would rather not say' : cap(amount(r)), note: r === me.saw.p ? 'The truth' : '', move: act({ type: 'claimR', r }) })) };
-      case 'peekClaim': return { title: 'The next three laws', text: `${text} You see ${amount(me.saw.d)}. What do you tell the moot?`, choices: this.truthFirst([0, 1, 2, 3, null], me.saw.d).map(d => ({ id: 'c' + d, label: d === null ? 'Say nothing' : cap(amount(d)), note: d === me.saw.d ? 'The truth' : '', move: act({ type: 'peekClaim', d }) })) };
+      case 'peekClaim': return { title: 'The next three laws', text: `${text} Only you see them: ${amount(me.saw.d)}. What do you tell the moot?`, choices: this.truthFirst([0, 1, 2, 3, null], me.saw.d).map(d => ({ id: 'c' + d, label: d === null ? 'Say nothing' : cap(amount(d)), note: d === me.saw.d ? 'The truth' : '', move: act({ type: 'peekClaim', d }) })) };
       case 'banish': return { title: 'Banish someone', text: `${text} The new law lets you banish one goblin for good. If it is the Briar King, the town is saved.`, choices: folk.map(i => ({ id: 'f' + i, label: who(i), note: this.where(i), seat: i, move: act({ type: 'banish', seat: i }) })) };
     }
   }
   truthFirst(options, truth) { return [...options].sort((a, b) => (b === truth) - (a === truth)); }
   where(i) { // what the record says about somebody, in a few words
     const sat = this.moot.sittings.filter(x => x.s === i || x.c === i), h = sat.filter(x => x.card).length; const cleared = this.moot.log.some(e => e.type === 'notKing' && e.seat === i);
-    return (sat.length ? `${h} Hearth, ${sat.length - h} Thorn` : 'No laws yet') + (cleared ? ', not the King' : '');
+    return (sat.length ? `${h} Hearth, ${sat.length - h} Thorn` : 'No laws yet') + (cleared ? ', not the King' : '') + (this.marks[i] ? `. ${MARKS[this.marks[i]]}` : '');
   }
   brief() {
     const r = this.moot.g.roles, p = r[0] ? who(r.indexOf(3 - r[0])) : null;
-    return [`Four of the six are Hearthfolk, and so are you. One of the others is the Briar King in a borrowed face, and one is helping him. Put up five Hearth laws, or banish the King.`,
-      `You serve the Briar King, who is ${p}. Put up six Thorn laws, or get ${p} voted in as Steward once three are up. Nobody else knows.`,
-      `You are the tyrant the town buried, back in a borrowed face. ${p} is sworn to you. Seem kind. Once three Thorn laws are up, being voted in as Steward wins it.`][r[0]];
+    return [`You are on the town's side, called Hearth, and so are three others. The last two are on the side called Thorn: the Briar King in a borrowed face, and his helper. Your side wins with five Hearth laws, or by banishing the King.`,
+      `You are on the King's side, called Thorn. The Briar King is ${p}, and nobody else knows. The other four are the town's side, Hearth. Your side wins with six Thorn laws, or if ${p} is voted in as Steward once three are up.`,
+      `You are the tyrant the town buried, back in a borrowed face. Your side is called Thorn, and ${p} is your helper. The other four are the town's side, Hearth, so seem kind. You win with six Thorn laws, or by being voted in as Steward once three are up.`][r[0]];
   }
 }
 const cap = t => t[0].toUpperCase() + t.slice(1);

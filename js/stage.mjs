@@ -1,15 +1,17 @@
 // The picture: five goblins round the far side of the table, or one of them close up while they answer.
 import * as THREE from 'three';
-import { makeGoblin } from './goblin.mjs';
+import { startGoblin } from './goblin.mjs';
 import { FOLK } from './folk.mjs';
 import { makeHall } from './hall.mjs';
 
-export async function makeStage(canvas, { rig = true } = {}) {
+// The hall is there at once; each goblin takes their seat as their file arrives.
+export function openStage(canvas, { rig = true } = {}) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 30);
   scene.add(new THREE.HemisphereLight('#ffe2b8', '#4b3a30', 1.35)); const key = new THREE.DirectionalLight('#ffe8c4', 2.9), rim = new THREE.DirectionalLight('#9fc56a', 1.6); key.position.set(1.4, 2.6, 3); rim.position.set(-3, 2, -2); scene.add(key, rim);
   scene.background = new THREE.Color('#15100c'); scene.fog = new THREE.Fog('#15100c', 50, 90); const hall = makeHall(scene), tables = hall.tables;
   const folk = {}; let focus = null, stale = true, last = 0, still = false, wide = 1, tall = null, world = null, lean = 0, speaks = 0, gone = false;
-  for (let i = 1; i < 6; i++) { const g = folk[i] = await makeGoblin(FOLK[i].id, { rig }), k = i - 3; g.home = new THREE.Vector3(); g.group.rotation.y = -k * .08; scene.add(g.group); }
+  for (let i = 1; i < 6; i++) { const g = folk[i] = startGoblin(FOLK[i].id, { rig }), k = i - 3; g.home = new THREE.Vector3(); g.group.rotation.y = -k * .08; scene.add(g.group); g.sunk = 0; g.loaded.then(() => { g.sunk = still ? 0 : .5; stale = true; }, () => {}); }
+  const loaded = Promise.all(Object.values(folk).map(g => g.loaded));
   // Wide pictures seat everyone in one row; tall ones use two, so that faces stay big.
   function seat() { const t = cam.aspect < 1.15; if (t === tall) return; tall = t; for (let i = 1; i < 6; i++) { const g = folk[i], k = i - 3, back = t && i < 4; g.home.set(t ? (back ? (i - 2) * .76 : (i - 4.5) * .86) : k * .7, 1.2 - g.headY + (back ? .62 : 0), t ? (back ? -.9 : 0) : -.04 * k * k); g.group.position.copy(g.home); } const spot = [null]; for (let i = 1; i < 6; i++) { const back = t && i < 4; spot[i] = new THREE.Vector3(folk[i].home.x, back ? 1.54 : .92, back ? -.48 : .42); } hall.layout(t, spot); if (world) hall.set(world); }
   const eye = new THREE.Vector3(0, 1.3, 6), at = new THREE.Vector3(0, 1.08, 0), toEye = eye.clone(), toAt = at.clone();
@@ -25,10 +27,11 @@ export async function makeStage(canvas, { rig = true } = {}) {
     if (gone) return; requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); if (document.hidden || (still ? !stale : now - last < 30)) return; last = now; size(); aim();
     const k = still ? 1 : 1 - Math.exp(-dt * 5); eye.lerp(toEye, k); at.lerp(toAt, k); cam.position.copy(eye); cam.lookAt(at);
     const near = focus !== null; scene.fog.near = near ? eye.z - .1 : 50; scene.fog.far = near ? eye.z + 4.2 : 90; hall.update(dt, { still, close: near });
-    for (const i in folk) { const g = folk[i], z = g.home.z + (+i === lean ? .13 : 0); g.group.position.z += (z - g.group.position.z) * k; g.update(dt, { still, jump: still }); } r.render(scene, cam); stale = false;
+    for (const i in folk) { const g = folk[i], z = g.home.z + (+i === lean ? .13 : 0); g.group.position.z += (z - g.group.position.z) * k; g.sunk *= 1 - k; g.group.position.y = g.home.y - g.sunk; g.update(dt, { still, jump: still }); } r.render(scene, cam); stale = false;
   }
   requestAnimationFrame(frame); new ResizeObserver(() => { stale = true; }).observe(canvas);
   return {
+    loaded,
     // shot: {focus, mood, look, talk, pair, alive}
     set({ focus: f = null, mood = 'calm', look = 0, talk = false, pair = null, alive = null, world: w = null, aside = null }) {
       focus = f; for (const i in folk) { const n = +i, g = folk[i]; g.group.visible = (!alive || alive[n]) && (f === null || f === n); g.talking = talk && n === f; g.feel(n === f ? mood : 'calm'); g.look(n === f ? look : pair && pair[0] !== n ? Math.sign((pair[0] || 3) - n) * .7 : 0); g.point = f === n && mood === 'cross' && look ? Math.sign(look) : 0; g.table = f === null; g.raise = f === null && w?.votes?.[n] === true; } tables[0].visible = f === null; tables[1].visible = f === null && tall; if (w) { world = { ...w, lift: null, mine: undefined }; hall.set(world); } if (f !== null) hall.close(true); lean = speaks = aside?.seat || 0; if (aside && f === null) { folk[speaks].feel(aside.mood); folk[speaks].look(aside.look); } stale = true;
@@ -43,3 +46,5 @@ export async function makeStage(canvas, { rig = true } = {}) {
     picture() { r.render(scene, cam); return canvas.toDataURL(); }, close() { gone = true; r.dispose(); r.forceContextLoss(); }, // for tools/hall.html
   };
 }
+
+export async function makeStage(canvas, options) { const s = openStage(canvas, options); await s.loaded; return s; } // for the tools

@@ -82,21 +82,23 @@ const cache = new Map(), loader = new GLTFLoader();
 const load = model => { if (!cache.has(model)) cache.set(model, loader.loadAsync(new URL(`../assets/goblins/${model}.glb`, import.meta.url).href).then(g => { let m; g.scene.traverse(o => { if (o.isMesh) m = o; }); return m; })); return cache.get(model); };
 
 // rig: give it a skeleton, if its joints have been placed.
-export async function makeGoblin(id, { rig: wantRig = false } = {}) {
-  const look = LOOKS[id], F = FACES[look.model], src = await load(look.model), col = x => new THREE.Color(x), V = (...a) => new THREE.Vector4(...a);
+// Ready to use at once; the body appears when its file has arrived (`loaded`).
+export function startGoblin(id, { rig: wantRig = false } = {}) {
+  const look = LOOKS[id], F = FACES[look.model], col = x => new THREE.Color(x), V = (...a) => new THREE.Vector4(...a);
   const U = { uBrow: { value: F.brows.map(b => new THREE.Vector2(...b)) }, uMouth: { value: V(...F.mouth) }, uPose: { value: V(0, 0, 0, 0) }, uTurn: { value: new THREE.Vector3() }, uJaw: { value: 0 }, uChin: { value: F.chin }, uHead: { value: F.head }, uQuiff: { value: look.quiff || 0 }, uEyeA: { value: F.eyes.map(e => V(e[0], e[1], e[2], e[3])) }, uEyeB: { value: F.eyes.map(e => V(e[4], e[5], e[6], e[7])) }, uIrisR: { value: F.eyes.map(e => e[8]) }, uIris: { value: col(F.iris) }, uSkin: { value: col(F.skin) }, uHair: { value: col(look.dye[0]) }, uTint: { value: col(look.dye[2]) }, uCloth: { value: look.dye[1] }, uLids: { value: V(0, 0, 0, 0) }, uGaze: { value: new THREE.Vector2() }, uHairY: { value: F.hair || F.eyes[0][2] - 3 } };
-  const mat = src.material.clone();
-  mat.onBeforeCompile = s => {
+  const dress = mat => { mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD)
       .replace('#include <beginnormal_vertex>', 'vRest = position * 100.; vHeadness = headness(vRest); vec3 objectNormal = normalize(mix(normal, headTurn() * normal, vHeadness));')
       .replace('#include <begin_vertex>', 'vec3 pf = face(vRest); vec3 piv = vec3(0., uChin, 0.); pf = mix(pf, headTurn() * (pf - piv) + piv, vHeadness); vec3 transformed = pf * .01;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + EYES).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = paint(diffuseColor.rgb);');
-  };
-  const rig = wantRig && JOINTS[look.model] ? makeRig(src.geometry, look.model, F.chin, id) : null, mesh = rig ? new THREE.SkinnedMesh(src.geometry, mat) : new THREE.Mesh(src.geometry, mat), group = new THREE.Group(); mesh.frustumCulled = false; mesh.scale.set(look.size[0], look.size[1], look.size[0]); group.add(mesh); if (rig) { mesh.add(...rig.bones); mesh.bind(rig.skeleton, new THREE.Matrix4()); } let mind = 'calm', force = 1;
+  }; return mat; };
+  const rig = wantRig && JOINTS[look.model] ? makeRig(look.model, F.chin, id) : null, group = new THREE.Group();
+  const loaded = load(look.model).then(src => { const mat = dress(src.material.clone()), mesh = rig ? new THREE.SkinnedMesh(src.geometry, mat) : new THREE.Mesh(src.geometry, mat); mesh.frustumCulled = false; mesh.scale.set(look.size[0], look.size[1], look.size[0]); group.add(mesh); if (rig) { mesh.add(...rig.bones); mesh.bind(rig.skeleton, new THREE.Matrix4()); } });
+  let mind = 'calm', force = 1;
   const now = { ...MOODS.calm, gx: 0, gy: 0, yaw: 0, jaw: 0 }, want = { ...now }; let blink = 0, nextBlink = 1 + Math.random() * 3, clock = Math.random() * 9;
   return {
-    id, group, big: look.big || 1, headY: F.head * .01 * look.size[1], uniforms: U, want,
+    id, group, loaded, big: look.big || 1, headY: F.head * .01 * look.size[1], uniforms: U, want,
     rig, point: 0, raise: false, table: false,
     feel(mood, strength = 1) { mind = mood; force = strength; const m = MOODS[mood] || MOODS.calm; for (const k in m) want[k] = MOODS.calm[k] + (m[k] - MOODS.calm[k]) * strength; },
     look(x, y = 0) { want.gx = x; want.gy = y; want.yaw = x * .28; },
@@ -113,3 +115,5 @@ export async function makeGoblin(id, { rig: wantRig = false } = {}) {
     },
   };
 }
+
+export async function makeGoblin(id, options) { const g = startGoblin(id, options); await g.loaded; return g; }

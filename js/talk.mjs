@@ -4,6 +4,7 @@
 import { FOLK } from './folk.mjs';
 import { implied } from './rules.mjs';
 import { VOICE } from './voice.mjs';
+import { clashOf, clashText } from './notebook.mjs';
 
 const NUM = ['no Hearth laws', 'one Hearth law', 'two Hearth laws', 'three Hearth laws'];
 export const amount = n => NUM[n];
@@ -27,7 +28,6 @@ function say(moot, t, kind) {
 }
 export const canAsk = moot => moot.g.alive.flatMap((a, i) => a && i ? [i] : []);
 const lastSat = (moot, t) => moot.sittings.findLast(x => (x.s === t && x.claimS != null) || (x.c === t && x.claimR != null));
-const clashOf = x => x.claimS != null && x.claimR != null && implied(x.claimS) !== x.claimR;
 
 // What the player could sensibly ask this goblin now, most pointed first.
 export function questions(moot, t) {
@@ -52,8 +52,9 @@ export function questions(moot, t) {
 }
 
 // A clause saying what most changed this goblin's mind about `x`. sign +1: towards suspicion.
-export function reason(moot, t, x, sign) {
-  const m = moot.minds[t]; let best = null, top = .012;
+export function reason(moot, t, x, sign) { return because(moot, t, x, sign, .012) || because(moot, t, x, sign, .001); } // a strong reason, or failing that a slight one
+function because(moot, t, x, sign, least) {
+  const m = moot.minds[t]; let best = null, top = least;
   for (const n of m.notes) { const d = n.delta[x] * sign * Math.pow(.95, moot.g.round - n.round); if (d > top && explain(moot, t, x, n, sign)) { top = d; best = n; } }
   return best ? explain(moot, t, x, best, sign) : null;
 }
@@ -77,13 +78,42 @@ function explain(moot, t, x, note, sign) {
   return null;
 }
 
+// What the record says of x, for when a goblin has no reason of their own.
+function tally(moot, t, x) {
+  const sat = moot.sittings.filter(q => q.s === x || q.c === x), h = sat.filter(q => q.card).length, n = sat.length - h, X = name(x, t), have = x ? 'has' : 'have', part = (k, w) => k ? `${k} ${w} ${k === 1 ? 'law' : 'laws'}` : null;
+  return sat.length ? `${X} ${have} put up ${[part(h, 'Hearth'), part(n, 'Thorn')].filter(Boolean).join(' and ')} so far` : `${X} ${have}n't put up a law yet`;
+}
 const toward = (t, x) => x ? (x < t ? -.8 : .8) : 0; // where to look: 0 is at the player
 // What this goblin would say it believes. A friend on the Thorn side gets the benefit of the doubt, which can be noticed.
 function claimed(moot, t) { const m = moot.minds[t], s = m.cover.suspicion(), thorn = s.thorn.slice(), king = s.king.map((k, i) => k + .45 * s.sworn[i]); if (m.role) { thorn[m.partner] *= .75; king[m.partner] *= .5; } return { thorn, king }; }
 const others = (moot, t) => moot.g.alive.flatMap((a, i) => a && i !== t ? [i] : []);
 const most = (list, f) => list.reduce((a, b) => f(b) > f(a) ? b : a);
 
-// Returns {text, mood, look, events}.
+// What the player can take from an answer, in plain words: what was said, and whether the record bears it out.
+// Made only from what has been said aloud and the public record. `why`: the reason given, if it was a real event.
+function worth(moot, t, q, { about, why, moved, k }) {
+  const T = FOLK[t], X = about === undefined ? '' : obj(about, t), o = moot.lastVote, backed = why ? `The reason is true: it did happen.` : `${cap(T.they)} gave no evidence.`;
+  switch (q.id) {
+    case 'least': case 'toBanish': return `${T.name} suspects ${X}. ${backed}`;
+    case 'most': case 'picked': return `${T.name} ${q.id === 'most' ? 'trusts' : 'chose'} ${X}. ${backed}`;
+    case 'banished': return backed;
+    case 'about': case 'me': return k === 'even' ? `${T.name} has no view of ${X} yet.` : `${T.name} ${k === 'bad' ? 'suspects' : 'trusts'} ${X}. ${backed}`;
+    case 'vote': return why ? `${T.name} voted ${o.votes[t] ? 'yes' : 'no'}. ${backed}` : `${T.name} can't say why ${T.they} voted ${o.votes[t] ? 'yes' : 'no'}. Honest goblins do guess, but so do liars.`;
+    case 'again': return moved ? `That is a different number: ${NUM[moved[0]]} before, ${NUM[moved[1]]} now.` : 'The same number as before.';
+    case 'clash': { const x = moot.sittings.findLast(x => (x.s === t || x.c === t) && clashOf(x)); return clashText(x); }
+    case 'blame': { const { s, c, claimS, claimR } = q.sat; if (clashOf(q.sat)) return clashText(q.sat); if (claimS === 0) return `If ${s ? FOLK[s].name : 'you'} drew no Hearth laws, nobody had a choice. That happens about one time in ${oneIn(moot, q.sat)}.`; if (claimS == null || claimR == null) return `${FOLK[claimS == null ? s : c].name} wouldn't say what the hand was.`; return `The two stories agree. If a Hearth law came across, the Steward chose Thorn.`; }
+    case 'pile': return 'Compare this with what the next Speaker says they drew.';
+    case 'contra': { const l = moot.said.findLast(x => x.who === t && x.kind === 'least' && x.about === q.about); return `Suspected ${X} in round ${l.round}, voted yes to ${q.about ? FOLK[q.about].them : 'you'} in round ${o.round}.`; }
+    case 'changed': { const l = moot.said.findLast(x => x.who === t && x.kind === 'changed'); return `${T.name} said ${l.from}, then ${l.to}. Only one can be true.`; }
+    case 'broke': { const p = moot.picks.findLast(p => p.s === t); return `Said ${T.they}'d pick ${X}, then picked ${obj(p.c, t)} in round ${p.round}.`; }
+    case 'king': return moot.log.some(e => e.type === 'notKing' && e.seat === t) ? `${T.name} can't be the King: ${T.they} sat as Steward after three Thorn laws. ${cap(T.they)} could still be the helper.` : 'Everybody says no to this one, including the King.';
+  }
+  return '';
+}
+// Roughly how often three laws drawn just then would all be Thorn, from the laws not yet up.
+function oneIn(moot, sat) { const up = moot.sittings.filter(x => x.round < sat.round), h = up.filter(x => x.card).length, T = 11 - (up.length - h), N = 17 - up.length; return Math.max(2, Math.round(N * (N - 1) * (N - 2) / Math.max(1, T * (T - 1) * (T - 2)))); }
+
+// Returns {text, mood, look, events, note}.
 export function answer(moot, t, q) {
   const m = moot.minds[t], rng = moot.chat, v = moot.view, { thorn: sus, king } = claimed(moot, t), rest = others(moot, t), liar = m.role > 0, events = [];
   const said = (kind, about, extra) => moot.said.push({ who: t, kind, about, round: v.round, ...extra }), against = (x, yes = true) => events.push({ type: 'word', who: t, about: x, against: yes });
@@ -91,40 +121,41 @@ export function answer(moot, t, q) {
   const uneasy = () => rng() < nerves * (FOLK[t].slip * 2 + .15), away = () => (rng() < .5 ? -1 : 1) * (.6 + rng() * .4), doubt = kind => x => { const l = say(moot, t, kind); return x ? l : aboutYou(l); };
   // A real reason if there is one, otherwise an admitted hunch. `named` when the line has just said the name.
   const because = (x, sign, named = false) => { const w = reason(moot, t, x, sign) || doubt(sign > 0 ? 'hunch' : 'liking')(x); return named && x && w.startsWith(FOLK[x].name + ' ') && !w.startsWith(FOLK[x].name + ' and ') ? FOLK[x].they + w.slice(FOLK[x].name.length) : w; };
-  let text, mood = 'calm', look = 0;
+  let text, mood = 'calm', look = 0, about = q.about, why = null, moved = null, k = null; const real = (x, sign) => { about = x; why = reason(moot, t, x, sign); }, also = l => { text += ' ' + cap(l).replace(/([^.!?])$/, '$1.'); };
   switch (q.id) {
-    case 'least': { const x = most(rest, i => sus[i]); text = line('least', { x, why: because(x, 1, true) }); mood = 'cross'; look = toward(t, x); said('least', x); against(x); break; }
-    case 'toBanish': { const x = most(rest, i => king[i]); text = line('toBanish', { x, why: because(x, 1, true) }); mood = 'cross'; look = toward(t, x); said('least', x); against(x); break; }
-    case 'most': { const x = most(rest.filter(i => i !== v.lastC), i => -sus[i]); text = line('most', { x, why: because(x, -1, true) }); mood = 'warm'; look = toward(t, x); said('pick', x); against(x, false); break; }
+    case 'least': { const x = most(rest, i => sus[i]); real(x, 1); text = line('least', { x, why: because(x, 1, true) }); mood = 'cross'; look = toward(t, x); said('least', x); against(x); break; }
+    case 'toBanish': { const x = most(rest, i => king[i]); real(x, 1); text = line('toBanish', { x, why: because(x, 1, true) }); mood = 'cross'; look = toward(t, x); said('least', x); against(x); break; }
+    case 'most': { const x = most(rest.filter(i => i !== v.lastC), i => -sus[i]); real(x, -1); text = line('most', { x, why: because(x, -1, true) }); mood = 'warm'; look = toward(t, x); said('pick', x); against(x, false); break; }
     case 'about': case 'me': {
-      const x = q.id === 'me' ? 0 : q.x, mean = rest.reduce((a, i) => a + sus[i], 0) / rest.length, k = sus[x] > mean + .08 ? 'bad' : sus[x] < mean - .06 ? 'good' : 'even';
-      text = line(x ? 'about' + cap(k) : k, { x, why: k === 'even' ? '' : because(x, k === 'bad' ? 1 : -1, true) }); mood = { bad: 'wary', good: 'warm', even: 'calm' }[k]; look = toward(t, x); if (k !== 'even') { against(x, k === 'bad'); if (k === 'bad') said('least', x); } break;
+      const x = q.id === 'me' ? 0 : q.x, mean = rest.reduce((a, i) => a + sus[i], 0) / rest.length; k = sus[x] > mean + .08 ? 'bad' : sus[x] < mean - .06 ? 'good' : 'even';
+      text = line(x ? 'about' + cap(k) : k, { x, why: k === 'even' ? '' : because(x, k === 'bad' ? 1 : -1, true) }); mood = { bad: 'wary', good: 'warm', even: 'calm' }[k]; look = toward(t, x); if (k === 'even') { about = x; const a = reason(moot, t, x, 1), b = reason(moot, t, x, -1); if (a && b) also(`${a}, but ${b}`); else if (a || b) also(`all I have is that ${a || b}`); } else real(x, k === 'bad' ? 1 : -1); if (k !== 'even') { against(x, k === 'bad'); if (k === 'bad') said('least', x); } break;
     }
     case 'again': {
       const n = q.sat.s === t ? q.sat.claimS : q.sat.claimR, f = FOLK[t].slip, r = rng(), change = liar && m.lied(q.sat) ? f * .9 + .05 : f * .12;
-      if (r < change) { const hi = q.sat.s === t ? 3 : 2, alt = n === 0 ? 1 : n === hi ? n - 1 : n + (rng() < .5 ? 1 : -1); text = line('change', { n: alt }); mood = 'shocked'; look = away(); events.push({ type: 'slip', who: t }); said('changed', null, { from: n, to: alt }); }
+      if (r < change) { const hi = q.sat.s === t ? 3 : 2, alt = n === 0 ? 1 : n === hi ? n - 1 : n + (rng() < .5 ? 1 : -1); text = line('change', { n: alt }); mood = 'shocked'; look = away(); moved = [n, alt]; events.push({ type: 'slip', who: t }); said('changed', null, { from: n, to: alt }); }
       else if (r < change + f * (liar ? 1.2 : 1)) { text = line('wobble', { n }); mood = 'worried'; look = away(); }
       else { text = line('again', { n }); mood = uneasy() ? 'wary' : 'calm'; }
       break;
     }
     case 'pile': { const p = moot.peeks.findLast(p => p.s === t); text = p.d === null ? 'I said I would rather not say, and I would still rather not.' : line('pile', { n: p.d }); mood = uneasy() ? 'wary' : 'calm'; break; }
     case 'vote': {
-      const o = moot.lastVote, yes = o.votes[t]; const x = most([o.s, o.c].filter(i => i !== t), i => yes ? -sus[i] : sus[i]);
-      if ((m.lastLean > 0) !== yes) { text = line('gut'); const u = uneasy(); mood = u ? 'worried' : 'smug'; look = u ? away() : 0; }
-      else text = line(yes ? 'yes' : 'no', { why: reason(moot, t, x, yes ? -1 : 1) || (moot.g.round < 4 ? 'it\'s early, and nobody has done anything yet' : yes && v.unrest ? 'the crowd outside was getting restless' : because(x, yes ? -1 : 1)) }); break;
+      const o = moot.lastVote, yes = o.votes[t]; const pair = [o.s, o.c].filter(i => i !== t), first = most(pair, i => yes ? -sus[i] : sus[i]), x = [first, ...pair].find(i => reason(moot, t, i, yes ? -1 : 1)) ?? first;
+      about = x; if ((m.lastLean > 0) !== yes) { text = line('gut'); const u = uneasy(); mood = u ? 'worried' : 'smug'; look = u ? away() : 0; }
+      else { real(x, yes ? -1 : 1); text = line(yes ? 'yes' : 'no', { why: reason(moot, t, x, yes ? -1 : 1) || (moot.g.round < 4 ? 'it\'s early, and nobody has done anything yet' : yes && v.unrest ? 'the crowd outside was getting restless' : because(x, yes ? -1 : 1)) }); } break;
     }
-    case 'picked': { const x = q.about, w = reason(moot, t, x, -1); text = w || sus[x] < .3 ? line('picked', { x, why: because(x, -1) }) : line('pickedGut', { x }); mood = w ? 'calm' : uneasy() ? 'worried' : 'smug'; look = toward(t, x); break; }
-    case 'banished': text = line('banished', { x: q.about, why: because(q.about, 1) }); mood = 'sad'; break;
+    case 'picked': { const x = q.about, w = reason(moot, t, x, -1); why = w; text = w || sus[x] < .3 ? line('picked', { x, why: because(x, -1) }) : line('pickedGut', { x }); mood = w ? 'calm' : uneasy() ? 'worried' : 'smug'; look = toward(t, x); break; }
+    case 'banished': real(q.about, 1); text = line('banished', { x: q.about, why: because(q.about, 1) }); mood = 'sad'; break;
     case 'blame': {
       const { s, c, claimS, claimR } = q.sat, up = implied(claimS ?? null);
       if (s === t && up > 0) { text = line('blameThem', { x: c }); mood = 'cross'; look = toward(t, c); } else if (c === t && up > 0 && claimR === 0) { text = line('blameUp', { x: s }); mood = 'cross'; look = toward(t, s); }
-      else { text = line('blamePile'); mood = uneasy() ? 'worried' : 'calm'; look = mood === 'worried' ? away() : 0; } break;
+      else { text = line('blamePile'); mood = uneasy() ? 'worried' : 'calm'; look = mood === 'worried' ? away() : 0; const n = s === t ? claimS : claimR; if (n != null) also(`I ${s === t ? 'drew' : 'was handed'} ${amount(n)}`); } break;
     }
     case 'king': text = line('king', { x: most(rest.filter(Boolean), i => sus[i]) }); mood = uneasy() ? 'worried' : FOLK[t].id === 'nettie' ? 'shocked' : 'smug'; look = mood === 'worried' ? away() : 0; break;
-    case 'clash': text = line('clash', { x: q.about }); mood = uneasy() ? 'worried' : 'cross'; look = toward(t, q.about); against(q.about); said('least', q.about); break;
+    case 'clash': text = line('clash', { x: q.about }); mood = uneasy() ? 'worried' : 'cross'; look = toward(t, q.about); against(q.about); said('least', q.about); { const x = moot.sittings.findLast(x => (x.s === t || x.c === t) && clashOf(x)); also(x.s === t ? `I handed over ${amount(implied(x.claimS))}` : `I was handed ${amount(x.claimR)}`); } break;
     case 'contra': case 'broke': case 'changed': text = line(q.id, { x: q.about }); mood = uneasy() ? 'worried' : 'smug'; look = mood === 'worried' ? away() : 0; break;
   }
-  return { text, mood, look, events };
+  if (!why && about !== undefined && ['least', 'toBanish', 'most', 'about', 'me', 'vote', 'picked'].includes(q.id) && !(k === 'even' && text.includes('ll I have is'))) also(tally(moot, t, about));
+  return { text, mood, look, events, note: worth(moot, t, q, { about, why, moved, k }) };
 }
 
 // ---- The goblins question the player. ----
