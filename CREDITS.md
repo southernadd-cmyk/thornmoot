@@ -8,6 +8,7 @@ What was changed: the setting, characters, names, wording and artwork are new; i
 
 - Goblin models: Fantasy Goblins, five free models by Polyy.ai, CC0 1.0. https://polyyai.itch.io/fantasy-goblins. Trimmed, recoloured, rigged and given expressions for this game.
 - three.js, MIT licence (`vendor/three/LICENSE`).
+- Lettering: Flavors by Sideshow (Font Diner), and Atkinson Hyperlegible Next by the Braille Institute, whose zero is drawn here without a slash. Both SIL Open Font License (`assets/fonts/Flavors-OFL.txt`, `assets/fonts/AtkinsonNext-OFL.txt`).
 
 ## Sound
 

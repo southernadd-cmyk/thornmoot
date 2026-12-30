@@ -14,6 +14,8 @@ Run it: `node tools/serve.cjs`, then open http://localhost:8170
 - `js/notebook.mjs`: the player's notebook: votes, laws, stories that don't match and the player's own marks. Made only from what has been seen and said.
 - `js/tale.mjs`: the opening story, and what each law does to the town.
 - `js/hall.mjs`: the council hall. Laws on the boards, votes on paddles, briars for Thorn laws, torches at the window for unrest. The page also says all of it in words.
+- `js/signs.mjs`: the pictures on the plaques. The faces in `assets/faces` are taken from `tools/faces.html`.
+- `js/stage.mjs`: the picture fills the window; `frame` tells the camera which edges are under words, and it composes the shot for the rest.
 - `js/sound.mjs`: mutters, table sounds and music, all made as they play. Settings hold a mute and two volumes.
 - `js/lesson.mjs`: the guided first moot. `node tools/find-lesson.mjs` finds deals for it; run it if a change to the goblins breaks the lesson's tests.
 - `js/tables.mjs`: how each role tends to behave, counted from self-play.

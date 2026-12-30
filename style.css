@@ -1,33 +1,85 @@
-:root { --hi: #ffd83d; --ink: #f3ead6; --dim: #cdbfa3; --wood: #3a2b20; --dark: #1d1712; --hearth: #f0a23a; --thorn: #8fbf4a; --size: clamp(17px, 1.05vw + 1vh, 26px); }
+/* The hall fills the window and its table runs down to the player: everything to choose lies on that table.
+   Words from the room are on paper, goblins talk in balloons, and only what can be chosen is made of wood. */
+@font-face { font-family: Flavors; src: url(assets/fonts/Flavors.ttf); font-display: swap; }
+@font-face { font-family: Reading; src: url(assets/fonts/AtkinsonNext.ttf); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: Reading; src: url(assets/fonts/AtkinsonNext-Bold.ttf); font-weight: 700; font-display: swap; }
+:root {
+  --hi: #ffd83d; --pale: #fbeecb; --dim: #ecd2a4; --oak: #5e3a1f; --leather: #38231a; --char: #160d07; --paper: #ecd9ab; --ink: #25160b; --hearth: #ffb04f; --thorn: #b2d873; --size: clamp(16px, .95vw + .95vh, 25px);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='130'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008 .16' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .05 0 0 0 0 .02 0 0 0 1.500 -.5'/%3E%3C/filter%3E%3Crect width='520' height='130' filter='url(%23g)'/%3E%3C/svg%3E");
+  --fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='500'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.022 .03' numOctaves='4' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .3 0 0 0 0 .1 0 0 0 .6 -.22'/%3E%3C/filter%3E%3Crect width='900' height='500' filter='url(%23g)'/%3E%3C/svg%3E");
+}
 * { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; }
-body { background: var(--dark); color: var(--ink); font: 500 var(--size)/1.35 Georgia, 'Palatino Linotype', serif; }
-body.large { --size: clamp(21px, 1.3vw + 1.25vh, 32px); }
-#game { height: 100dvh; display: grid; grid-template-rows: auto minmax(90px, 1fr) auto auto auto; gap: .4em; padding: .5em .8em; max-width: 1500px; margin: auto; }
-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .2em 1em; }
-h1 { font-size: 1.35em; line-height: 1.1; }
-#board { display: flex; flex-wrap: wrap; gap: .2em .9em; font-size: .8em; } #board:empty { display: none; }
-#board span { display: inline-flex; align-items: center; gap: .18em; } #board i { width: .85em; height: 1.1em; border: 2px solid currentColor; border-radius: 2px; display: inline-block; } #board i.on { background: currentColor; } #board i.power { border-style: dashed; } #board i.power.on { border-style: solid; }
-.h { color: var(--hearth); } .t { color: var(--thorn); } .u { color: #e8dcc4; } #board .u i { border-radius: 50%; height: .85em; }
-#stage { position: relative; min-height: 0; border-radius: 10px; overflow: hidden; background: radial-gradient(#6a4b33, #251a13 75%); }
-#view { position: absolute; inset: 0; width: 100%; height: 100%; }
-#tags b { position: absolute; transform: translateX(-50%); padding: .05em .5em; background: #1d1712e6; border-radius: 6px; font-size: .78em; text-align: center; white-space: nowrap; line-height: 1.25; } #tags small { display: block; color: var(--hearth); font-size: .85em; } #tags b.sel { outline: 4px solid var(--hi); }
-#text { white-space: pre-line; max-height: 30dvh; overflow: auto; }
-.tip { display: block; margin-top: .3em; padding-left: .6em; border-left: 5px solid var(--hearth); } .l { font-weight: 700; }
-#menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5em), 1fr)); gap: .4em; }
-#menu button { font: inherit; font-weight: 700; color: var(--ink); background: var(--wood); border: 3px solid #7d6248; border-radius: 9px; padding: .35em .6em; min-height: 2.7em; text-align: left; line-height: 1.15; cursor: pointer; } #menu small { display: block; font-weight: 500; color: var(--dim); font-size: .78em; }
-#menu button.sel { background: var(--hi); color: #17110b; border-color: #17110b; outline: 4px solid var(--hi); } #menu button.sel small { color: #33260f; }
-#help { font-size: .75em; color: var(--dim); }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-body.contrast { --dark: #000; --wood: #000; --dim: #fff; --ink: #fff; } body.contrast #menu button { border-color: #fff; }
-@media (max-width: 640px) { #menu { grid-template-columns: 1fr 1fr; } #tags b { font-size: .6em; } }
-@media (max-width: 640px) and (max-height: 740px) { :root { --size: 16px; } #text { max-height: 46dvh; } } /* a small phone: words before picture */
+html, body { height: 100%; overflow: hidden; }
+body { background: var(--char); color: var(--pale); font: 500 var(--size)/1.36 Reading, Verdana, sans-serif; }
+body.large { --size: clamp(20px, 1.2vw + 1.2vh, 31px); }
 
-/* The notebook */
-#sheet { position: absolute; inset: 0; overflow: hidden; padding: .5em .7em; background: #f3e6c8; color: #2a1c10; line-height: 1.22; } #sheet[hidden] { display: none; }
+#game { position: relative; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto; gap: .5em; padding: .55em .9em .4em; }
+#stage { position: absolute; inset: 0; background: radial-gradient(#5b3e29, #1b110a 78%); }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; }
+#stage::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#0000 55%, #140a04d9 96%), radial-gradient(120% 95% at 50% 40%, #0000 62%, #140a0499); } /* lamplight, falling off towards the player */
+header, #sheet, #words, #menu, #help { position: relative; z-index: 1; }
+
+/* Hung in the corners, clear of the law boards */
+header { display: flex; justify-content: space-between; align-items: flex-start; gap: .6em; }
+h1, #board { background: var(--grain), var(--oak); box-shadow: inset 0 2px 0 #b9834f, inset 0 0 0 2px #3a2110, inset 0 -4px 0 #2b170a, 0 4px 9px #000a; }
+h1 { font: 400 1.5em/1.05 Flavors, Georgia, serif; padding: .32em .7em .38em; border-radius: 7px 12px 9px 14px / 10px 8px 13px 9px; color: #ffe2a0; text-shadow: 0 2px 0 #24120a; text-wrap: balance; }
+body:not(.tall):not(.face):not(.reading):not(.logo) h1 { font-size: 1.36em; max-width: 17vw; } /* beside the Hearth board, not over it */
+#board { display: grid; gap: .08em .5em; padding: .42em .7em .5em; border-radius: 12px 7px 14px 9px / 8px 11px 9px 13px; font-size: .84em; } #board:empty { display: none; }
+#board span { display: flex; align-items: center; gap: .35em; } #board svg { width: 1.25em; height: 1.25em; flex: none; } #board b { flex: 1; } #board em { display: inline-flex; gap: .16em; }
+#board i { width: .62em; height: .95em; border: 2px solid currentColor; border-radius: 2px; } #board i.on { background: currentColor; } #board i.power { border-style: dashed; } #board i.power.on { border-style: solid; }
+body:not(.face):not(.tall) #board em { display: none; } /* the law boards are in plain sight */
+.h { color: var(--hearth); } .t { color: var(--thorn); } .u { color: #f1e3c6; } #board .u i { border-radius: 50%; height: .62em; } .l { font-weight: 700; }
+
+/* The title, cut large and hung over the hearth */
+.logo header { justify-content: center; } .logo h1 { font-size: clamp(3em, 7.4vw + 5.5vh, 9em); line-height: .9; max-width: none; padding: .1em .1em 0; background: none; box-shadow: none; color: #ffcf6b; text-shadow: 0 .03em 0 #b8692a, 0 .065em 0 #6e3413, 0 .1em 0 #35170a, 0 .16em .22em #000; }
+
+/* Names on the table's edge */
+#tags b { position: absolute; z-index: 1; transform: translateX(-50%); padding: .1em .6em .14em; background: var(--leather); box-shadow: inset 0 0 0 2px #9a6d3f, 0 2px 5px #000a; border-radius: 4px 7px 5px 8px; font: 400 1em/1.1 Flavors, Georgia, serif; text-align: center; white-space: nowrap; }
+#tags small { display: block; color: var(--hearth); font: 700 .74em/1.15 Reading, sans-serif; } #tags b.sel { background: var(--hi); color: #17110b; box-shadow: 0 0 0 3px #17110b, 0 0 0 6px var(--hi); } #tags b.sel small { color: #4a2a06; }
+
+/* Words: a torn sheet from the room, or a balloon from a goblin */
+#words { grid-row: 3; justify-self: center; max-width: min(100%, 60em); filter: drop-shadow(0 4px 5px #0009); } .plain #words { display: none; }
+#text { white-space: pre-line; max-height: 30dvh; overflow: auto; padding: .5em 1.3em .6em; color: var(--ink); background: var(--fibre), var(--paper);
+  clip-path: polygon(0 4px, 6% 0, 17% 3px, 29% 0, 41% 2px, 55% 0, 68% 3px, 81% 0, 93% 2px, 100% 0, calc(100% - 3px) 34%, 100% 66%, calc(100% - 2px) 100%, 90% calc(100% - 3px), 77% 100%, 63% calc(100% - 2px), 50% 100%, 36% calc(100% - 3px), 22% 100%, 9% calc(100% - 2px), 2px 100%, 3px 60%, 0 32%); }
+.tip { display: block; margin-top: .4em; padding: .1em 0 .1em .7em; border-left: 5px solid #a8480f; font-weight: 700; }
+.asked { display: block; font-size: .86em; color: #5d3a1c; } .said { display: block; font-size: 1.12em; line-height: 1.32; }
+#menu { grid-row: 4; } #help { grid-row: 5; } #sheet { grid-row: 2; }
+body.face:not(.tall) #words { grid-row: 2; justify-self: end; align-self: center; width: 50%; max-height: 100%; display: flex; } body.face:not(.tall) #text { max-height: 100%; width: 100%; }
+.talking #text { clip-path: none; border-radius: 1.5em 1.7em 1.4em 1.8em / 1.6em 1.3em 1.7em 1.4em; padding: .8em 1.3em .9em; }
+.talking #words::before { content: ''; position: absolute; left: -1.5em; top: calc(50% - .8em); border: solid #0000; border-width: .5em 1.7em 1.1em 0; border-right-color: var(--paper); }
+.talking.tall #words::before { left: calc(50% - .8em); top: -1.2em; border-width: 0 1.1em 1.4em .5em; border-color: #0000 #0000 var(--paper); }
+
+/* The plaques. The one under the highlight is picked up off the table. */
+#menu { display: flex; flex-wrap: wrap; justify-content: center; gap: .62em .55em; padding: .3em 0 .35em; }
+#menu button { display: grid; grid-template-columns: auto auto; align-content: center; justify-content: start; align-items: center; column-gap: .5em; min-height: 3em; min-width: 8.6em; max-width: 17.5em; padding: .34em .85em .5em .65em; border: 0; text-align: left; cursor: pointer; font: 700 1em/1.14 Reading, Verdana, sans-serif; color: var(--pale); background: var(--grain), linear-gradient(#77492a, #573419); border-radius: 9px 13px 8px 12px / 12px 8px 13px 9px; box-shadow: inset 0 0 0 2px #c08b55, inset 0 4px 0 -1px #dba76e, 0 5px 0 #28150a, 0 9px 10px #000b; transition: transform .13s ease-out; }
+#menu button > span { grid-column: 2; } #menu small { grid-column: 2; font-weight: 500; color: var(--dim); font-size: .8em; line-height: 1.18; } #menu .sign { grid-column: 1; grid-row: 1 / span 2; width: 1.75em; height: 1.75em; } #menu button:not(:has(small)) > span { grid-row: 1 / span 2; } #menu button:not(:has(.sign)) { column-gap: 0; padding-left: .95em; }
+#menu img.sign { width: 2.7em; height: 2.7em; margin: -.55em -.05em -.5em -.45em; object-fit: contain; }
+#menu .tool { min-width: 0; min-height: 2.6em; font-size: .92em; align-self: center; background: var(--grain), linear-gradient(#4a2f22, #33201a); box-shadow: inset 0 0 0 2px #98704a, 0 4px 0 #1b0e08, 0 7px 8px #000b; }
+#menu button.sel { background: var(--hi); color: #17110b; transform: translateY(-5px); box-shadow: inset 0 0 0 3px #17110b, 0 0 0 4px var(--hi), 0 13px 0 -1px #17110bcc, 0 0 30px 4px color-mix(in srgb, var(--hi) 55%, #0000); } #menu button.sel small { color: #33260f; }
+#menu button.sel .line path { stroke: #17110b; }
+#help { font-size: .74em; line-height: 1.2; text-align: center; color: var(--dim); text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The notebook, open on the table */
+#sheet { justify-self: center; width: min(100%, 66em); overflow: hidden; padding: .5em .8em; background: var(--fibre), #f5e9cd; color: var(--ink); line-height: 1.22; border-radius: 5px 9px 8px 5px; border: 9px solid #7a2a20; border-left-width: 20px; box-shadow: inset 0 0 0 2px #0003, inset 14px 0 14px -10px #0006, 0 7px 16px #000c; } #sheet[hidden] { display: none; }
+.reading #board { display: none; } .reading .l { display: inline; }
 #sheet table { width: 100%; height: 100%; border-collapse: collapse; } #sheet th, #sheet td { border: 1px solid #a48c66; text-align: center; padding: .05em .2em; } #sheet tr > :first-child { text-align: left; }
 #sheet small { display: block; font-size: .68em; font-weight: 500; line-height: 1.05; } #sheet .hl { background: #f3bd6d; } #sheet .tl { background: #b9cf8c; } #sheet td { font-weight: 700; } #sheet .no { background: #2a1c10; color: #f3e6c8; }
 #sheet i { font-style: normal; font-size: .72em; margin-left: .2em; padding: 0 .2em; border: 1px solid currentColor; border-radius: 3px; } #sheet td b { margin-left: .15em; padding: 0 .28em; background: #a81616; color: #fff; border-radius: 3px; } #sheet .out th { text-decoration: line-through; }
 #sheet tr.sel > th:first-child { background: var(--hi); color: #17110b; outline: 3px solid #17110b; }
-#sheet .parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr)); gap: .3em 1.2em; } #sheet h2 { font-size: 1.05em; border-bottom: 2px solid #a48c66; } #sheet p { margin-top: .15em; }
-body.contrast #sheet { background: #fff; color: #000; }
+#sheet .parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr)); gap: .3em 1.2em; } #sheet h2 { font: 400 1.15em/1.2 Flavors, Georgia, serif; border-bottom: 2px solid #a48c66; } #sheet p { margin-top: .15em; }
+
+/* Held upright: the score is one line, and plaques go two to a row */
+.tall #game { padding: .4em .5em .3em; gap: .4em; } .tall header { flex-direction: column; align-items: center; gap: .3em; } .tall h1 { font-size: 1.3em; } .tall.logo h1 { font-size: min(19vw, 7em); }
+.tall #board { display: flex; flex-wrap: wrap; justify-content: center; gap: .1em .8em; font-size: .74em; padding: .3em .7em .36em; } .tall #board em { display: none; } .tall.reading #board { display: none; }
+.tall #menu { display: grid; grid-template-columns: 1fr 1fr; gap: .55em .45em; } .tall #menu button { min-width: 0; max-width: none; padding-right: .4em; } .tall #menu button:only-child { grid-column: 1 / 3; justify-self: center; min-width: 60%; }
+.tall #tags b { font-size: .74em; } .tall #text { padding: .45em .9em .55em; max-height: 34dvh; } .tall #sheet { border-width: 5px; border-left-width: 10px; padding: .3em .4em; }
+@media (max-width: 640px) and (max-height: 740px) { :root { --size: 15px; } .tall #text { max-height: 44dvh; } }
+
+/* High contrast: flat black and white, nothing behind the words */
+.contrast { --pale: #fff; --dim: #fff; --paper: #000; --ink: #fff; --grain: none; --fibre: none; --hearth: #ffc16b; --thorn: #c9f07f; }
+.contrast h1, .contrast #board, .contrast #tags b:not(.sel), .contrast #menu button:not(.sel) { background: #000; box-shadow: inset 0 0 0 3px #fff; } .contrast.logo h1 { box-shadow: none; background: none; }
+.contrast #text { clip-path: none; border: 3px solid #fff; border-radius: 6px; } .contrast .asked { color: #fff; } .contrast .tip { border-color: #ffc16b; } .contrast.talking #words::before { display: none; }
+.contrast #sheet { background: #fff; color: #000; border-color: #000; }
+@media (prefers-reduced-motion: reduce) { #menu button { transition: none; } }
+@media (forced-colors: active) { #menu button { border: 2px solid ButtonText; } #menu button.sel { outline: 5px solid Highlight; } #text { clip-path: none; } }

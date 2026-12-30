@@ -3,6 +3,7 @@ import { Session, RULES } from './session.mjs';
 import { Lesson, PARTS } from './lesson.mjs';
 import { FOLK } from './folk.mjs';
 import { TALE } from './tale.mjs';
+import { sign, svg, TOOLS } from './signs.mjs';
 import { createSound, WORDS, mumbleTime } from './sound.mjs';
 
 const $ = id => document.getElementById(id), store = GameStore.createStore(GameStore.profileFrom(location.search, window), localStorage), saved = store.read('prefs') || {};
@@ -64,26 +65,38 @@ function hear() {
 }
 function draw(same = false) {
   now = screens(); const play = ui === 'play', g = play ? session.moot.g : null; document.title = now.title === 'Thornmoot' ? 'Thornmoot' : `${now.title} - Thornmoot`;
-  $('title').textContent = now.title; $('text').textContent = now.text; if (now.tip) { const t = document.createElement('span'); t.className = 'tip'; t.textContent = now.tip; $('text').append(t); } $('text').scrollTop = 0;
-  const pips = (n, of, cls, word, dash = () => false) => `<span class="${cls}">${word} ${n} of ${of} ${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}${dash(i) ? ' power' : ''}"></i>`).join('')}</span>`;
+  $('title').textContent = now.title; words(now); if (now.tip) { const t = document.createElement('span'); t.className = 'tip'; t.textContent = now.tip; $('text').append(t); } $('text').scrollTop = 0;
+  const pips = (n, of, cls, word, dash = () => false) => `<span class="${cls}">${svg({ h: 'fire', t: 'crown', u: 'torch' }[cls])}<b>${word} ${n} of ${of}</b> <em>${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}${dash(i) ? ' power' : ''}"></i>`).join('')}</em></span>`;
   $('board').innerHTML = (now.part ? `<span class="l">Lesson ${now.part} of ${PARTS}</span>` : '') + (g ? pips(g.H, 5, 'h', 'Hearth') + pips(g.T, 6, 't', 'Thorn', i => i >= 2) + pips(g.unrest, 3, 'u', 'Unrest') : '');
-  const f = now.focus; stage?.set({ focus: f ? f.seat : null, mood: f?.mood, look: f?.look, talk: !!f?.talk, pair: now.pair || null, aside: now.aside, alive: g?.alive, world: world = g ? session.tableau() : { H: 0, T: 0, unrest: 0, alive: Array(6).fill(true), ...now.hall } });
-  const menu = $('menu'); menu.replaceChildren(...now.choices.map(c => { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = c.id; b.append(c.label); if (c.note) { const s = document.createElement('small'); s.textContent = c.note; b.append(s); } b.onclick = e => { if (e.detail) { touch = true; sound.tap(); c.run(); } }; return b; }));
-  document.body.classList.toggle('reading', !!now.sheet); paper(now.sheet); tags(g, f); // once the choices have set the picture's height
+  const f = now.focus; stage?.set({ focus: f ? f.seat : null, mood: f?.mood, look: f?.look, talk: !!f?.talk, pair: now.pair || null, aside: now.aside, alive: g?.alive, world: world = g ? session.tableau() : { H: 0, T: 0, unrest: 0, alive: Array(6).fill(true), bare: ui === 'title', ...now.hall } });
+  const menu = $('menu'); menu.replaceChildren(...now.choices.map(c => { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = c.id; b.className = TOOLS.has(c.id) ? 'tool' : ''; const l = document.createElement('span'); l.textContent = c.label; b.append(l); if (c.note) { const s = document.createElement('small'); s.textContent = c.note; b.append(' ', s); } const p = sign(c); if (p) { b.insertAdjacentHTML('beforeend', p); b.lastChild.classList.add('sign'); } b.onclick = e => { if (e.detail) { touch = true; sound.tap(); c.run(); } }; return b; }));
+  const on = { reading: !!now.sheet, logo: ui === 'title', face: !!f && !now.sheet, talking: !!now.said, plain: !now.text && !now.tip }; for (const k in on) document.body.classList.toggle(k, on[k]); fit(); paper(now.sheet); tags(g, f); // once the choices have set the picture's height
   const items = now.choices.map(c => ({ id: c.id, label: c.label, speak: c.note ? `${c.label}. ${c.note}` : c.label, activate() { sound.tap(); c.run(); } }));
   window.thornmoot = { get sound() { return sound.state; } }; // for tools/check-browser.cjs
   if (same) scan.update(items); else scan.open(items, { say: [now.title + '.', now.text, now.say, now.tip].filter(Boolean).join(' ') });
   clearTimeout(draw.quiet); if (f?.talk) draw.quiet = setTimeout(() => stage?.hush(), voice.enabled ? 900 + (now.said || now.text).length * 55 : mumbleTime(now.said || now.text) * 1000);
   sound.mood(!play || g.T < 3 ? (play ? 'moot' : ui === 'set' && back === 'play' ? sound.state.mood : 'title') : 'danger', g ? g.H : 0); if (!same) sound.fresh(); if (play && !same) hear();
 }
+// What was asked, then the goblin's own words in the balloon.
+function words(n) {
+  const box = $('text'); box.textContent = ''; const i = n.said ? n.text.lastIndexOf(n.said) : -1; if (i < 0) { box.textContent = n.text; return; }
+  const put = (c, t) => { const s = document.createElement('span'); s.className = c; s.textContent = t; box.append(s); }, asked = n.text.slice(0, i).replace(/(\s*\w+: )?"$/, '').trim(); if (asked) { put('asked', asked); box.append(' '); } put('said', n.said);
+}
+// How much of the window's edges the words and plaques cover, for the camera: top, right, bottom, left.
+const tallNow = () => innerWidth / innerHeight < .72;
+function edges() {
+  const top = i => $(i).getBoundingClientRect().top, head = document.querySelector('header').getBoundingClientRect().bottom, side = !tallNow() && document.body.classList.contains('face');
+  return [ui === 'title' ? head * .72 : tallNow() ? head : 0, side ? innerWidth * .46 : 0, innerHeight - (side || !now.text && !now.tip ? top('menu') : top('words')), 0];
+}
+function fit() { document.body.classList.toggle('tall', tallNow()); stage?.frame(edges(), tallNow()); }
 function tags(g, f) {
   $('tags').replaceChildren(...(!stage || !g || f || now.hand || now.sheet ? [] : FOLK.flatMap((p, i) => { if (!g.alive[i] || (!i && typeof world.votes?.[0] !== 'boolean')) return []; const b = document.createElement('b'), job = g.phase === 'over' ? ['', 'Thornsworn', 'Briar King'][g.roles[i]] : world.speaker === i ? 'Speaker' : world.steward === i ? 'Steward' : ''; b.dataset.seat = i; const [x, y] = stage.at(i); b.style.left = x * 100 + '%'; b.style.top = y * 100 + '%'; b.textContent = p.name; if (job) { const s = document.createElement('small'); s.textContent = job; b.append(s); } return [b]; })));
-  const end = $('stage').getBoundingClientRect().bottom - 4; for (const b of $('tags').children) { const over = b.getBoundingClientRect().bottom - end; if (over > 0) b.style.top = b.offsetTop - over + 'px'; } // a shallow picture still shows whole names
+  const end = innerHeight - edges()[2] - 6; for (const b of $('tags').children) { const over = b.getBoundingClientRect().bottom - end; if (over > 0) b.style.top = b.offsetTop - over + 'px'; } // a shallow picture still shows whole names
 }
-new ResizeObserver(() => now && tags(ui === 'play' ? session.moot.g : null, now.focus)).observe($('view'));
-new ResizeObserver(() => now?.sheet && paper(now.sheet)).observe($('stage'));
+const again = new ResizeObserver(() => { if (now) { fit(); tags(ui === 'play' ? session.moot.g : null, now.focus); } }); for (const i of ['view', 'words', 'menu']) again.observe($(i));
+new ResizeObserver(() => now?.sheet && paper(now.sheet)).observe($('sheet'));
 addEventListener('keydown', e => { if (e.ctrlKey || e.altKey || e.metaKey) return; sound.wake(); if (scan.keyDown(e.code, e.repeat)) { touch = false; e.preventDefault(); } });
 addEventListener('keyup', e => { if (scan.keyUp(e.code)) e.preventDefault(); });
 addEventListener('blur', () => scan.clearKeys()); document.addEventListener('visibilitychange', () => { scan.visibility(); sound.hidden(document.hidden); }); addEventListener('pointerup', () => sound.wake());
 bridge.start(); show(bridge.display); draw();
-(async () => { const { openStage } = await import('./stage.mjs'); /* the menu never waits for the picture */ stage = openStage($('view')); stage.ready(); show(display); draw(true); await stage.loaded; document.body.dataset.ready = '1'; })().catch(e => { console.error(e); document.body.dataset.ready = 'plain'; }); // the game plays on without a picture
+(async () => { await Promise.all(['40px Flavors', '700 32px Reading'].map(f => document.fonts.load(f))).catch(() => {}); /* the boards are painted with it */ const { openStage } = await import('./stage.mjs'); /* the menu never waits for the picture */ stage = openStage($('view')); fit(); stage.ready(); show(display); draw(true); await stage.loaded; document.body.dataset.ready = '1'; })().catch(e => { console.error(e); document.body.dataset.ready = 'plain'; }); // the game plays on without a picture

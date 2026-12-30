@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:transparent}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js"}}</script>
+<script type="module">
+// The small faces on the plaques, five in a row: saved as assets/faces/<id>.webp.
+import * as THREE from 'three'; import { startGoblin } from '../js/goblin.mjs'; import { FOLK } from '../js/folk.mjs';
+const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(1200, 240); document.body.append(r.domElement); r.setScissorTest(true); r.setClearColor(0, 0);
+for (let i = 1; i < 6; i++) { const g = startGoblin(FOLK[i].id, {}); await g.loaded; g.sunk = 0; g.feel('calm'); g.look(0); g.update(.03, { still: true, jump: true }); const s = new THREE.Scene(); s.add(g.group, new THREE.HemisphereLight('#ffe9c8', '#6b5038', 1.9)); const k = new THREE.DirectionalLight('#fff0d8', 3); k.position.set(1.4, 1.6, 3); s.add(k);
+  const c = new THREE.PerspectiveCamera(12, 1, .1, 20), y = g.headY; c.position.set(0, y + .03, 2.75 * (g.big > 1 ? 1.12 : 1)); c.lookAt(0, y + .01, 0); r.setViewport((i - 1) * 240, 0, 240, 240); r.setScissor((i - 1) * 240, 0, 240, 240); r.render(s, c); }
+document.title = 'ready'; window.png = r.domElement.toDataURL();
+</script>

@@ -5,17 +5,18 @@
 <title>Thornmoot</title>
 <meta name="description" content="Six goblins, one tyrant in a borrowed face. A game of questions, votes and lies for one or two switches, with no time limits.">
 <meta name="theme-color" content="#1d1712"><link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
+<link rel="preload" as="font" type="font/ttf" crossorigin href="assets/fonts/Flavors.ttf"><link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 <!-- Every script, asked for at once rather than one after another; those for the picture wait behind the menu. tests/preload.test.mjs keeps this complete. -->
-<link rel="modulepreload" href="js/filter.mjs"><link rel="modulepreload" href="js/folk.mjs"><link rel="modulepreload" href="js/game.mjs"><link rel="modulepreload" href="js/lesson.mjs"><link rel="modulepreload" href="js/mind.mjs"><link rel="modulepreload" href="js/model.mjs"><link rel="modulepreload" href="js/moot.mjs"><link rel="modulepreload" href="js/notebook.mjs"><link rel="modulepreload" href="js/rules.mjs"><link rel="modulepreload" href="js/session.mjs"><link rel="modulepreload" href="js/sound.mjs"><link rel="modulepreload" href="js/tables.mjs"><link rel="modulepreload" href="js/tale.mjs"><link rel="modulepreload" href="js/talk.mjs"><link rel="modulepreload" href="js/voice.mjs">
+<link rel="modulepreload" href="js/filter.mjs"><link rel="modulepreload" href="js/folk.mjs"><link rel="modulepreload" href="js/game.mjs"><link rel="modulepreload" href="js/lesson.mjs"><link rel="modulepreload" href="js/mind.mjs"><link rel="modulepreload" href="js/model.mjs"><link rel="modulepreload" href="js/moot.mjs"><link rel="modulepreload" href="js/notebook.mjs"><link rel="modulepreload" href="js/rules.mjs"><link rel="modulepreload" href="js/session.mjs"><link rel="modulepreload" href="js/signs.mjs"><link rel="modulepreload" href="js/sound.mjs"><link rel="modulepreload" href="js/tables.mjs"><link rel="modulepreload" href="js/tale.mjs"><link rel="modulepreload" href="js/talk.mjs"><link rel="modulepreload" href="js/voice.mjs">
 <link rel="modulepreload" fetchpriority="low" href="vendor/three/three.module.min.js"><link rel="modulepreload" fetchpriority="low" href="vendor/three/GLTFLoader.js"><link rel="modulepreload" fetchpriority="low" href="vendor/three/BufferGeometryUtils.js"><link rel="modulepreload" fetchpriority="low" href="js/stage.mjs"><link rel="modulepreload" fetchpriority="low" href="js/hall.mjs"><link rel="modulepreload" fetchpriority="low" href="js/goblin.mjs"><link rel="modulepreload" fetchpriority="low" href="js/rig.mjs">
 </head>
 <body>
 <main id="game">
   <header><h1 id="title"></h1><div id="board"></div></header>
-  <section id="stage"><canvas id="view" aria-hidden="true"></canvas><div id="tags" aria-hidden="true"></div><div id="sheet" hidden></div></section>
-  <p id="text" tabindex="-1"></p>
+  <section id="stage"><canvas id="view" aria-hidden="true"></canvas><div id="tags" aria-hidden="true"></div></section>
+  <div id="sheet" hidden></div>
+  <div id="words"><p id="text" tabindex="-1"></p></div>
   <nav id="menu" aria-label="Choices"></nav>
   <p id="help"></p>
   <div id="announcer" class="sr-only" aria-live="polite"></div>
