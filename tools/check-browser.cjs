@@ -17,7 +17,15 @@ async function play(b, name, size, role) { // a whole game, asking something eve
   for (; !s.ids.includes('again'); n++) { if (n > 260) throw new Error('game did not end'); const kind = s.t.replace(/^\w+ is/, 'someone is').replace(/^(You are|Ask) \w+$/, '$1').replace(/^\w+ (asks you|listens)$/, 'someone $1').replace(/\W+/g, '-'); await shot(kind);
     if (s.ids.includes('ask') && s.t === 'The moot so far' && asked < 5) { asked++; s = await choose(p, 'ask'); await shot('ask'); s = await choose(p, s.ids[asked % (s.ids.length - 1)]); await shot('what'); { const l = s.ids.filter(i => !/^more|^back/.test(i)); s = await choose(p, l[(asked + 1) % l.length]); if (/^What do you make/.test(s.t)) { await shot('about'); s = await choose(p, s.ids[1]); } } await shot('answer' + asked); s = await choose(p, 'back'); if (asked === 3) { s = await choose(p, 'book'); await shot('book'); await choose(p, 'p2'); await shot('page'); await choose(p, 'mark'); await shot('mark'); await choose(p, 'msuspect'); await shot('marked'); await choose(p, 'back'); await choose(p, 'rounds'); await shot('rounds'); await choose(p, 'back'); await choose(p, 'more'); await shot('more'); await choose(p, 'rules'); await shot('rules'); await choose(p, 'next'); await choose(p, 'next'); await choose(p, 'back'); s = await choose(p, 'back'); if (s.ids.includes('p2')) s = await choose(p, 'back'); } if (asked === 4) { await p.reload(); await p.waitForSelector('body[data-ready="1"]'); s = await choose(p, 'on'); } s = await choose(p, 'go'); }
     else { if (/asks you/.test(s.t)) replies++; s = await choose(p, s.ids[/asks you/.test(s.t) ? replies % 2 : 0]); } }
-  const heard = await p.evaluate(() => thornmoot.sound.played); if (!heard.includes('won') && !heard.includes('lost')) bad.add(name + ': no ending sound'); s.bad.forEach(x => bad.add(x)); await shot('end'); console.log(`${name}: finished in ${n} choices, asked ${asked}, was asked ${replies}: ${s.t}`); await p.context().close();
+  const heard = await p.evaluate(() => thornmoot.sound.played); if (!heard.includes('won') && !heard.includes('lost')) bad.add(name + ': no ending sound'); s.bad.forEach(x => bad.add(x)); await shot('end');
+  const result = s.t;
+  for (const id of ['review', 'next', 'next', 'previous', 'back']) {
+    s = await choose(p, id);
+    s.bad.forEach(x => bad.add(x));
+    if (id !== 'back') await shot('review-' + s.t.split(' ')[1]);
+  }
+  if (s.t !== result || !s.ids.includes('again')) bad.add(name + ': could not return to result');
+  console.log(`${name}: finished in ${n} choices, asked ${asked}, was asked ${replies}: ${s.t}`); await p.context().close();
 }
 async function one(b) { // Enter alone, automatic highlight, speech on (silenced)
   const p = await open(b, [1024, 700], { scan: { mode: 'auto', interval: 1000, brake: true, parking: 'off', parkLoops: 2, filter: 50, wait: false }, voice: { enabled: true } });

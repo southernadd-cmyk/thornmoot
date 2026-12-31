@@ -13,6 +13,12 @@ Six goblins run the town. One is the tyrant it buried, in a borrowed face, and o
 - Ask up to two questions each round and consult your notebook: track votes, enacted laws, contradictory claims and your own suspicions. If you are on the Thorn side, bluff carefully.
 - Hearthfolk win with five Hearth laws or by banishing the King; the Thorn side wins with six Thorn laws or by getting the Briar King elected Steward after three Thorn laws. See **How to play** in the game for the complete rules.
 
+### Detective debrief
+
+After a full game, choose **Detective debrief** to revisit three moments. See how the game ended, compare a claim with the cards actually drawn or handed over, and check a vote against your final notebook marks. When changing your vote alone would have changed the decision, the review says so. A forced Thorn law can clear up a misunderstanding.
+
+Use **Next clue**, **Previous clue** and **Back to result** at your own pace. The review is optional and uses the completed game only. Play again and Title remain available immediately.
+
 ## Switch controls and accessibility
 
 - **One switch:** wait for the highlight, then press your switch to choose.

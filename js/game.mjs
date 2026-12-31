@@ -63,8 +63,13 @@ function hear() {
   let at = 0; for (const c of session.cues.splice(0)) { if (c.k === 'votes') { c.votes.forEach((v, i) => { if (v !== null) sound.play(v ? 'yes' : 'no', at + i * .09); }); at += .75; } else { sound.play(c.k, at); at += { gavel: .5, nail: .65, crowd: 1.2, uproar: 1.4, won: 0, lost: 0 }[c.k] ?? .9; } }
   const f = now.focus, a = now.aside; if (f?.talk) sound.mumble(FOLK[f.seat].id, f.mood, voice.enabled ? .3 : mumbleTime(now.said || now.text), at); else if (a) sound.mumble(FOLK[a.seat].id, a.mood, voice.enabled ? .3 : 1, at);
 }
+function displayedCouncil() {
+  if (ui !== 'play') return null;
+  const g = session.moot.g;
+  return now.review ? { ...now.review, phase: g.phase, roles: g.roles } : g;
+}
 function draw(same = false) {
-  now = screens(); const play = ui === 'play', g = play ? session.moot.g : null; document.title = now.title === 'Thornmoot' ? 'Thornmoot' : `${now.title} - Thornmoot`;
+  now = screens(); const play = ui === 'play', g = displayedCouncil(); document.title = now.title === 'Thornmoot' ? 'Thornmoot' : `${now.title} - Thornmoot`;
   $('title').textContent = now.title; words(now); if (now.tip) { const t = document.createElement('span'); t.className = 'tip'; t.textContent = now.tip; $('text').append(t); } $('text').scrollTop = 0;
   const pips = (n, of, cls, word, dash = () => false) => `<span class="${cls}">${svg({ h: 'fire', t: 'crown', u: 'torch' }[cls])}<b>${word} ${n} of ${of}</b> <em>${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}${dash(i) ? ' power' : ''}"></i>`).join('')}</em></span>`;
   $('board').innerHTML = (now.part ? `<span class="l">Lesson ${now.part} of ${PARTS}</span>` : '') + (g ? pips(g.H, 5, 'h', 'Hearth') + pips(g.T, 6, 't', 'Thorn', i => i >= 2) + pips(g.unrest, 3, 'u', 'Unrest') : '');
@@ -93,7 +98,7 @@ function tags(g, f) {
   $('tags').replaceChildren(...(!stage || !g || f || now.hand || now.sheet ? [] : FOLK.flatMap((p, i) => { if (!g.alive[i] || (!i && typeof world.votes?.[0] !== 'boolean')) return []; const b = document.createElement('b'), job = g.phase === 'over' ? ['', 'Thornsworn', 'Briar King'][g.roles[i]] : world.speaker === i ? 'Speaker' : world.steward === i ? 'Steward' : ''; b.dataset.seat = i; const [x, y] = stage.at(i); b.style.left = x * 100 + '%'; b.style.top = y * 100 + '%'; b.textContent = p.name; if (job) { const s = document.createElement('small'); s.textContent = job; b.append(s); } return [b]; })));
   const end = innerHeight - edges()[2] - 6; for (const b of $('tags').children) { const over = b.getBoundingClientRect().bottom - end; if (over > 0) b.style.top = b.offsetTop - over + 'px'; } // a shallow picture still shows whole names
 }
-const again = new ResizeObserver(() => { if (now) { fit(); tags(ui === 'play' ? session.moot.g : null, now.focus); } }); for (const i of ['view', 'words', 'menu']) again.observe($(i));
+const again = new ResizeObserver(() => { if (now) { fit(); tags(displayedCouncil(), now.focus); } }); for (const i of ['view', 'words', 'menu']) again.observe($(i));
 new ResizeObserver(() => now?.sheet && paper(now.sheet)).observe($('sheet'));
 addEventListener('keydown', e => { if (e.ctrlKey || e.altKey || e.metaKey) return; sound.wake(); if (scan.keyDown(e.code, e.repeat)) { touch = false; e.preventDefault(); } });
 addEventListener('keyup', e => { if (scan.keyUp(e.code)) e.preventDefault(); });
