@@ -11,6 +11,7 @@ Six goblins run the town. One is the tyrant it buried, in a borrowed face, and o
 - Begin with **Guided first moot** to learn through three rounds, or choose **New moot** and select a side (or let the deal decide).
 - Each round the Speaker nominates a Steward. The council votes; if they approve, the Speaker and Steward discard and enact laws. Even an honest pair can receive only Thorn laws, so a bad outcome is not proof of treachery.
 - Ask up to two questions each round and consult your notebook: track votes, enacted laws, contradictory claims and your own suspicions. If you are on the Thorn side, bluff carefully.
+- The 3D council hall sits above a brass-edged clerk’s desk with the minutes, named ballot plaques, notebook and question tools. The selected action has an outline and arrow as well as colour, and smaller screens rearrange the presentation without changing the choices.
 - Hearthfolk win with five Hearth laws or by banishing the King; the Thorn side wins with six Thorn laws or by getting the Briar King elected Steward after three Thorn laws. See **How to play** in the game for the complete rules.
 
 ### Detective debrief
