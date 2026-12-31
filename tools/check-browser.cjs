@@ -1,8 +1,8 @@
 // node tools/check-browser.cjs [picture folder]: plays in a hidden, silent browser with switch presses only.
-// PART=wide, phone, one, sound or lesson plays just that part. URL=https://... plays a published copy.
+// PART=wide, phone, short, one, sound or lesson plays just that part. URL=https://... plays a published copy.
 'use strict';
 const path = require('path'), { spawn } = require('child_process'), from = require('module').createRequire(path.resolve(__dirname, '../../switch/x.js'));
-const shots = process.argv[2], bad = new Set(), only = process.env.PART, port = 8180 + ['wide', 'phone', 'one', 'sound', 'lesson'].indexOf(only) + 1;
+const shots = process.argv[2], bad = new Set(), only = process.env.PART, port = 8180 + ['wide', 'phone', 'short', 'one', 'sound', 'lesson'].indexOf(only) + 1;
 const look = p => p.evaluate(() => { const bad = [], q = s => [...document.querySelectorAll(s)], t = document.getElementById('title').textContent; if (document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1) bad.push(t + ': page overflows'); for (const e of q('#menu button')) { const r = e.getBoundingClientRect(); if (e.scrollWidth > e.clientWidth + 2 || r.bottom > innerHeight + 1) bad.push(`${t}: clipped ${e.textContent}`); } const sheet = document.getElementById('sheet'); if (!sheet.hidden && (sheet.scrollHeight > sheet.clientHeight || sheet.scrollWidth > sheet.clientWidth)) bad.push(t + ': notebook does not fit'); const x = document.getElementById('text'); if (x.scrollHeight > x.clientHeight + 3) bad.push(t + ': text needs scrolling'); if (document.getElementById('stage').clientHeight < 88) bad.push(t + ': small picture'); return { t, bad, text: x.textContent, ids: q('#menu button').map(b => b.dataset.id), sel: q('#menu button').findIndex(b => b.classList.contains('sel')) }; });
 async function open(b, size, prefs) {
   const c = await b.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: 'reduce' }), p = await c.newPage();
@@ -54,7 +54,10 @@ async function lesson(b) { // the guided moot at three sizes, with a real game w
   }
 }
 (async () => {
-  const srv = spawn(process.execPath, [path.join(__dirname, 'serve.cjs'), port]); await new Promise(r => srv.stdout.once('data', r)); const args = ['--mute-audio', '--use-angle=d3d11'], { chromium } = from('playwright'); const b = await chromium.launch({ channel: 'msedge', args });
-  try { const parts = { wide: () => play(b, 'wide', [1280, 720], 'r0'), phone: () => play(b, 'phone', [390, 844], 'r2'), one: () => one(b), sound: async () => { await sound(b); await silent(b); }, lesson: () => lesson(b) }; for (const k in parts) if (!only || only === k) await parts[k](); } catch (e) { bad.add(e.message); } finally { await b.close(); srv.kill(); }
+  const srv = spawn(process.execPath, [path.join(__dirname, 'serve.cjs'), port]); await new Promise(r => srv.stdout.once('data', r)); const executablePath = process.env.PLAYWRIGHT_EXECUTABLE;
+  const args = executablePath ? ['--mute-audio', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--no-sandbox'] : ['--mute-audio', '--use-angle=d3d11'];
+  const { chromium } = process.env.PLAYWRIGHT_MODULE ? require(process.env.PLAYWRIGHT_MODULE) : from('playwright');
+  const b = await chromium.launch({ ...(executablePath ? { executablePath } : { channel: 'msedge' }), args });
+  try { const parts = { wide: () => play(b, 'wide', [1280, 720], 'r0'), phone: () => play(b, 'phone', [390, 844], 'r2'), short: () => play(b, 'short', [853, 426], 'r1'), one: () => one(b), sound: async () => { await sound(b); await silent(b); }, lesson: () => lesson(b) }; for (const k in parts) if (!only || only === k) await parts[k](); } catch (e) { bad.add(e.message); } finally { await b.close(); srv.kill(); }
   if (bad.size) { console.log([...bad].join('\n')); process.exitCode = 1; } else console.log('No problems found.');
 })();
