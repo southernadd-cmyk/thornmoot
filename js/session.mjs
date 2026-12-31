@@ -1,5 +1,6 @@
 // One evening at the moot, as a series of screens: {title, text, focus, mood, choices}. No page code here, so
 // tests can play it, and a saved game is only a seed and the list of moves made.
+import { debrief } from './debrief.mjs';
 import { Moot } from './moot.mjs';
 import { FOLK } from './folk.mjs';
 import { TOWN } from './tale.mjs';
@@ -89,6 +90,11 @@ export class Session {
   // What the room should show: the round being talked about, which on a news page is the one just finished.
   tableau() {
     const { moot } = this, g = moot.g, vote = moot.lastVote, past = !['deal', null].includes(this.page), r = past && this.page !== 'end' ? g.round - 1 : g.round, now = vote && vote.round === r, hand = !this.sub && this.actorIsYou() && ['discard', 'enact'].includes(g.phase) ? [...g.hand] : null, sat = moot.sittings.at(-1);
+    if (this.sub?.k === 'review' && this.page === 'end' && this.over) {
+      const p = debrief(moot, this.marks)[this.sub.index];
+      return { ...p.r.board, votes: p.r.votes, law: p.r.card ?? p.r.crowd ?? null,
+        hand: p.hand, speaker: p.r.s, steward: p.r.c };
+    }
     return { H: g.H, T: g.T, unrest: g.unrest, alive: [...g.alive], votes: now ? vote.votes : null, law: now ? sat?.round === r ? sat.card : moot.crowdLaw?.round === r ? moot.crowdLaw.card : null : null, hand, speaker: now ? vote.s : g.speaker, steward: now ? vote.c : g.steward };
   }
   actorIsYou() { return this.moot.actor() === 0; }
@@ -97,6 +103,16 @@ export class Session {
   screen() {
     const { moot } = this, g = moot.g, v = moot.view, sub = this.sub, me = moot.minds[0], act = a => ({ k: 'act', a }), text = this.news.join(' ');
     const back = { id: 'back', label: 'Back', sub: null }, folk = canAsk(moot), role = g.roles[0];
+    if (sub?.k === 'review' && this.page === 'end' && this.over) {
+      const pages = debrief(moot, this.marks), i = sub.index, p = pages[i];
+      const link = (label, index) => ({ id: index > i ? 'next' : 'previous', label, sub: { k: 'review', index } });
+      return { title: 'Round ' + p.r.round + ' · ' + p.title, text: p.text, hand: p.hand, review: p.r.board,
+        choices: [
+          ...(i + 1 < pages.length ? [link('Next clue', i + 1)] : []),
+          ...(i ? [link('Previous clue', i - 1)] : []),
+          { ...back, label: 'Back to result' },
+        ] };
+    }
     if (sub) {
       if (sub.k === 'answer') return { title: `${who(sub.t)} answers`, text: `"${sub.q.x ? `What do you make of ${who(sub.q.x)}?` : sub.q.text}" ${sub.a.text}`, said: sub.a.text, tip: sub.a.note, focus: { seat: sub.t, mood: sub.a.mood, look: sub.a.look, talk: true }, choices: [...(this.asked < QUESTIONS ? [{ id: 'more', label: `Ask ${who(sub.t)} more`, sub: { k: 'what', t: sub.t } }, { id: 'ask', label: 'Ask someone else', sub: { k: 'ask' } }] : []), { id: 'back', label: 'Done', sub: null }] };
       if (sub.k === 'ask') return { title: 'Ask who?', text: `You have ${QUESTIONS - this.asked === 1 ? 'one question' : 'two questions'} left this round.`, choices: [...folk.map(i => ({ id: 'f' + i, label: who(i), note: this.where(i), seat: i, sub: { k: 'what', t: i } })), back] };
@@ -123,7 +139,7 @@ export class Session {
     if (this.page === 'took') { const r = this.took; return { title: `${who(r.seat)} listens`, text: `You: "${r.said}." ${who(r.seat)}: "${r.text}"`, said: r.text, focus: { seat: r.seat, mood: r.mood, look: r.look, talk: true }, choices: [{ id: 'go', label: 'Go on', move: { k: 'go' } }] }; }
     if (this.page === 'end') { const won = (g.winner === 'thorn') === (role > 0), K = g.roles.indexOf(2), W = g.roles.indexOf(1);
       const how = { laws: g.winner === 'hearth' ? 'Five Hearth laws are up. The town keeps its fires.' : 'Six Thorn laws are up, and the briars come in under the doors.', crowned: `The Steward's chair was all it took. ${who(K)} ${K ? 'stands' : 'stand'} up and the crown is already on.`, banished: `${who(K)} ${K ? 'was' : 'were'} the Briar King, and the gate is shut behind ${K ? FOLK[K].them : 'you'}.` }[g.why];
-      return { title: won ? 'Your side wins' : 'Your side loses', text: `${text} ${how} The Briar King: ${inline(K)}. The Thornsworn: ${inline(W)}.`.trim(), focus: K ? { seat: K, mood: g.winner === 'thorn' ? 'smug' : 'sad', look: 0 } : W ? { seat: W, mood: g.winner === 'thorn' ? 'smug' : 'sad', look: 0 } : null, choices: [{ id: 'again', label: 'Play again', ui: 'new' }, { id: 'title', label: 'Title', ui: 'title' }] }; }
+      return { title: won ? 'Your side wins' : 'Your side loses', text: `${text} ${how} The Briar King: ${inline(K)}. The Thornsworn: ${inline(W)}.`.trim(), focus: K ? { seat: K, mood: g.winner === 'thorn' ? 'smug' : 'sad', look: 0 } : W ? { seat: W, mood: g.winner === 'thorn' ? 'smug' : 'sad', look: 0 } : null, choices: [{ id: 'again', label: 'Play again', ui: 'new' }, { id: 'review', label: 'Detective debrief', sub: { k: 'review', index: 0 } }, { id: 'title', label: 'Title', ui: 'title' }] }; }
     const s = v.speaker, c = v.steward, hand = g.hand, laws = h => list([h.filter(x => x).length ? `${h.filter(x => x).length} Hearth` : null, h.filter(x => !x).length ? `${h.filter(x => !x).length} Thorn` : null].filter(Boolean));
     switch (g.phase) {
       case 'nominate': return { title: 'You are Speaker', text: `${text} Choose a Steward to sit with you.${g.T >= 3 ? ' If the Briar King takes that chair now, the town is lost.' : ''}`.trim(), choices: [...eligible(g).map(i => ({ id: 'f' + i, label: who(i), note: this.where(i), seat: i, move: act({ type: 'nominate', seat: i }) })), ...extras] };
