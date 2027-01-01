@@ -20,11 +20,11 @@ const NTH = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'], FOR = ['A point for 
 const list = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1);
 
 export class Session {
-  constructor({ seed, role = null, moves = [] }) {
-    this.seed = seed; this.role = role; this.moves = []; this.moot = new Moot({ seed, role }); this.news = []; this.asked = 0; this.sub = null; this.page = 'deal'; this.round = 1; this.focus = null;
+  constructor({ seed, role = null, moves = [], runId = null }) {
+    this.seed = seed; this.role = role; this.runId = typeof runId === 'string' && /^[a-f0-9]{32}$/.test(runId) ? runId : null; this.moves = []; this.moot = new Moot({ seed, role }); this.news = []; this.asked = 0; this.sub = null; this.page = 'deal'; this.round = 1; this.focus = null;
     this.marks = {}; this.cues = []; for (const m of moves) this.move(m); this.sub = null; this.cues = [];
   }
-  save() { return { v: 2, seed: this.seed, role: this.role, moves: this.moves }; }
+  save() { return { v: 2, seed: this.seed, role: this.role, moves: this.moves, ...(this.runId ? { runId: this.runId } : {}) }; }
   get over() { return this.moot.g.phase === 'over'; }
   get alive() { return this.moot.g.alive[0]; }
 

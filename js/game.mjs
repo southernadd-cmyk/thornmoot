@@ -1,5 +1,6 @@
 // The page: draws a session's screens, runs the switch scanner and speech, keeps the save.
 import { Session, RULES } from './session.mjs';
+import { recordCompletion, standings } from './career.mjs';
 import { Lesson, PARTS } from './lesson.mjs';
 import { FOLK } from './folk.mjs';
 import { TALE } from './tale.mjs';
@@ -39,8 +40,16 @@ const PAGES = [
 ];
 let after = 'title'; // where the story leads
 function screens() {
-  const go = (id, label, to, note) => ({ id, label, note, run: () => { ui = to; draw(); } }), start = role => () => { session = new Session({ seed: crypto.getRandomValues(new Uint32Array(1))[0], role }); ui = 'play'; learnt = true; keep(); save(); draw(); }, lesson = { id: 'learn', label: 'Guided first moot', note: learnt ? 'Three rounds, with help' : 'The story, then three rounds with help', run() { if (!learnt && ui === 'title') { after = 'learn'; ui = 'tale0'; } else { session = new Lesson(); ui = 'play'; } draw(); } }, story = { id: 'story', label: 'The story', note: 'What happened here', run() { after = 'title'; ui = 'tale0'; draw(); } };
-  if (ui === 'title') { const kept = store.read('run'), old = kept?.v === 2 ? kept : null; return { title: 'Thornmoot', text: 'Six goblins run the town. One of them is the tyrant it buried, wearing a borrowed face. There is never a hurry.', choices: [...(old ? [{ id: 'on', label: 'Carry on', run() { try { session = new Session(old); ui = 'play'; } catch { store.remove('run'); } draw(); } }] : []), ...(learnt || old ? [go('new', 'New moot', 'new'), lesson] : [lesson, go('new', 'New moot', 'new')]), story, go('how', 'How to play', 'how0'), go('set', 'Settings', 'set'), ...(bridge.embedded ? [{ id: 'exit', label: 'Leave the game', run: () => bridge.exit() }] : [])] }; }
+  const go = (id, label, to, note) => ({ id, label, note, run: () => { ui = to; draw(); } }), start = role => () => { session = new Session({ seed: crypto.getRandomValues(new Uint32Array(1))[0], role, runId: Array.from(crypto.getRandomValues(new Uint32Array(4)), x => x.toString(16).padStart(8, '0')).join('') }); ui = 'play'; learnt = true; keep(); save(); draw(); }, lesson = { id: 'learn', label: 'Guided first moot', note: learnt ? 'Three rounds, with help' : 'The story, then three rounds with help', run() { if (!learnt && ui === 'title') { after = 'learn'; ui = 'tale0'; } else { session = new Lesson(); ui = 'play'; } draw(); } }, story = { id: 'story', label: 'The story', note: 'What happened here', run() { after = 'title'; ui = 'tale0'; draw(); } };
+  if (ui === 'title') { const kept = store.read('run'), old = kept?.v === 2 ? kept : null; return { title: 'Thornmoot', text: 'Six goblins run the town. One of them is the tyrant it buried, wearing a borrowed face. There is never a hurry.', choices: [...(old ? [{ id: 'on', label: 'Carry on', run() { try { session = new Session(old); ui = 'play'; } catch { store.remove('run'); } draw(); } }] : []), ...(learnt || old ? [go('new', 'New moot', 'new'), lesson] : [lesson, go('new', 'New moot', 'new')]), story, go('how', 'How to play', 'how0'), go('set', 'Settings', 'set'), go('career', 'Career records', 'career'), ...(bridge.embedded ? [{ id: 'exit', label: 'Leave the game', run: () => bridge.exit() }] : [])] }; }
+  if (ui === 'career') {
+    const rows = standings(store.read('career')), total = rows.reduce((n, r) => n + r.wins + r.losses, 0);
+    return { title: 'Career records', text: total ? `${total} completed ${total === 1 ? 'moot' : 'moots'}. Choose a role for its record.` : 'No completed moots recorded yet. Guided and unfinished games do not count.', choices: [...rows.map((r, i) => go('r' + i, r.name, 'career' + i, `${r.wins} ${r.wins === 1 ? 'win' : 'wins'}, ${r.losses} ${r.losses === 1 ? 'loss' : 'losses'}`)), go('back', 'Back', 'title')] };
+  }
+  if (/^career[0-2]$/.test(ui)) {
+    const r = standings(store.read('career'))[Number(ui.at(-1))];
+    return { title: r.name + ' record', text: `Wins: ${r.wins}. Losses: ${r.losses}. Current winning streak: ${r.streak}. Best winning streak: ${r.best}.`, choices: [go('back', 'Back to records', 'career')] };
+  }
   if (ui === 'new') return { title: 'Which side?', text: 'Let the draw decide, or choose for yourself.', choices: [{ id: 'any', label: 'Deal me in', note: 'Any side, most often Hearthfolk', run: start(null) }, { id: 'r0', label: 'Hearthfolk', note: 'Find the King', run: start(0) }, { id: 'r1', label: 'The Thornsworn', note: 'Serve him quietly', run: start(1) }, { id: 'r2', label: 'The Briar King', note: 'Seem kind', run: start(2) }, go('back', 'Back', 'title')] };
   if (ui.startsWith('tale')) { const i = +ui.slice(4), [title, text, hall] = TALE[i], on = after === 'learn', out = { ...lesson, id: 'start', label: 'Take your seat', note: 'Three rounds, with help' }; return { title, text, hall, choices: [...(i < TALE.length - 1 ? [go('next' + i, 'Next', 'tale' + (i + 1)), on ? { ...out, id: 'skip', label: 'Skip the story', note: '' } : null] : [on ? out : null]).filter(Boolean), go('back', 'Back to title', 'title')] }; }
   if (ui.startsWith('how')) { const i = +ui.slice(3); return { title: PAGES[i][0], text: PAGES[i][1], choices: [...(i < PAGES.length - 1 ? [go('next' + i, 'Next', 'how' + (i + 1))] : []), go('back', 'Back to title', 'title')] }; }
@@ -56,7 +65,7 @@ function paper(d) {
   } else { const wrap = el('div', '', 'parts'); for (const [h, l] of d.parts) { const s = el('section'); s.append(el('h2', h), ...l.map(x => el('p', x))); wrap.append(s); } box.append(wrap); }
   let size = 24; do box.style.fontSize = size + 'px'; while ((box.scrollHeight > box.clientHeight || box.scrollWidth > box.clientWidth) && --size > 10);
 }
-function save() { if (session.lesson) return; if (session.over) store.remove('run'); else store.write('run', session.save()); }
+function save() { if (session.lesson) return; if (session.over) { recordCompletion(store, session); store.remove('run'); } else store.write('run', session.save()); }
 
 // Plays what has just happened in order: votes, then the law, then what came of it.
 function hear() {

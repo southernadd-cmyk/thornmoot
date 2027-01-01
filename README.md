@@ -20,6 +20,16 @@ After a full game, choose **Detective debrief** to revisit three moments. See ho
 
 Use **Next clue**, **Previous clue** and **Back to result** at your own pace. The review is optional and uses the completed game only. Play again and Title remain available immediately.
 
+### Career records
+
+Choose **Career records** on the title screen. The record lists wins and losses
+for each of the three roles; choose a role to see its current and best winning
+streak. Streaks count consecutive completed games in that role, regardless of
+games played in the other roles. Records start with the first full game
+completed after this update; training and abandoned games are excluded. Random
+deals count under the role actually dealt. Each Hub profile has its own local
+record; standalone records stay separate.
+
 ## Switch controls and accessibility
 
 - **One switch:** wait for the highlight, then press your switch to choose.

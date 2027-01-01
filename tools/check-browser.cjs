@@ -25,7 +25,17 @@ async function play(b, name, size, role) { // a whole game, asking something eve
     if (id !== 'back') await shot('review-' + s.t.split(' ')[1]);
   }
   if (s.t !== result || !s.ids.includes('again')) bad.add(name + ': could not return to result');
-  console.log(`${name}: finished in ${n} choices, asked ${asked}, was asked ${replies}: ${s.t}`); await p.context().close();
+  const recorded = await p.evaluate(() => JSON.parse(localStorage.getItem('thornmoot-career')));
+  if (recorded?.games?.length !== 1 || recorded.games[0].role !== +role.slice(1) || recorded.games[0].won !== (s.t === 'Your side wins')) bad.add(name + ': incorrect career entry');
+  s = await choose(p, 'title'); s = await choose(p, 'career');
+  if (!/1 completed moot/.test(s.text)) bad.add(name + ': career does not show one result');
+  s = await choose(p, role);
+  if (!s.text.includes('Best winning streak: ' + Number(result === 'Your side wins'))) bad.add(name + ': career streak is wrong');
+  s = await choose(p, 'back'); s = await choose(p, 'back');
+  await p.reload(); await p.waitForSelector('body[data-ready="1"]');
+  s = await choose(p, 'career');
+  if (!/1 completed moot/.test(s.text)) bad.add(name + ': career not retained on reload');
+  console.log(`${name}: finished in ${n} choices, asked ${asked}, was asked ${replies}: ${result}; career retained`); await p.context().close();
 }
 async function one(b) { // Enter alone, automatic highlight, speech on (silenced)
   const p = await open(b, [1024, 700], { scan: { mode: 'auto', interval: 1000, brake: true, parking: 'off', parkLoops: 2, filter: 50, wait: false }, voice: { enabled: true } });
@@ -50,7 +60,7 @@ async function lesson(b) { // the guided moot at three sizes, with a real game w
     const p = await open(b, size), run = () => p.evaluate(() => Object.entries(localStorage).filter(([k]) => k.endsWith('run')).map(x => x[1]).join()); let s = await look(p), n = 0; const shot = async () => { if (shots) { await p.waitForTimeout(120); await p.screenshot({ path: path.join(shots, `${name}-lesson${String(++n).padStart(2, '0')}.png`) }); } };
     if (s.ids[0] !== 'learn') bad.add('lesson: not offered first'); await choose(p, 'learn'); for (let i = 0; i < 4; i++) { await shot(); await choose(p, 'next' + i); } await shot(); s = await choose(p, 'start'); if (s.t !== 'Your first moot') bad.add('the story did not lead to the lesson'); await choose(p, 'leave'); await choose(p, 'new'); await choose(p, 'r0'); await choose(p, 'go'); const kept = await run(); if (!kept) bad.add('lesson: no saved game'); s = await choose(p, 'book'); await choose(p, 'more'); await choose(p, 'set'); await choose(p, 'quit'); s = await choose(p, 'learn'); await shot();
     for (const id of ['go', 'yes', 'ask', 'f1', 'clash', 'other', 'again', 'back', 'go', 'f3', 'yes', 'd0', 'c2', 'book', 'back', 'go', 'no', 'go']) { s = await choose(p, id); await shot(); if (!s.ids.includes('leave') && id !== 'go') bad.add('lesson: no way out of ' + s.t); }
-    s.bad.forEach(x => bad.add(x)); if (s.t !== 'The borrowed face') bad.add('lesson ended at ' + s.t); s = await choose(p, 'title'); if (await run() !== kept) bad.add('lesson: touched the saved game'); s = await choose(p, 'on'); if (/Lesson/.test(await p.textContent('#board'))) bad.add('lesson: did not carry on the real game'); await choose(p, 'book'); await choose(p, 'more'); await choose(p, 'set'); await choose(p, 'quit'); await choose(p, 'learn'); s = await choose(p, 'leave'); if (!s.ids.includes('on')) bad.add('lesson: leaving'); console.log(`lesson ${name}: finished`); await p.context().close();
+    s.bad.forEach(x => bad.add(x)); if (s.t !== 'The borrowed face') bad.add('lesson ended at ' + s.t); s = await choose(p, 'title'); if (await p.evaluate(() => localStorage.getItem('thornmoot-career'))) bad.add('lesson: counted a practice game'); if (await run() !== kept) bad.add('lesson: touched the saved game'); s = await choose(p, 'on'); if (/Lesson/.test(await p.textContent('#board'))) bad.add('lesson: did not carry on the real game'); await choose(p, 'book'); await choose(p, 'more'); await choose(p, 'set'); await choose(p, 'quit'); await choose(p, 'learn'); s = await choose(p, 'leave'); if (!s.ids.includes('on')) bad.add('lesson: leaving'); console.log(`lesson ${name}: finished`); await p.context().close();
   }
 }
 (async () => {

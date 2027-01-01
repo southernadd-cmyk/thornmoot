@@ -9,7 +9,7 @@
   'use strict';
 
   const GAME_ID = 'thornmoot';
-  const RECORDS = { run: 'run', prefs: 'prefs' };
+  const RECORDS = { run: 'run', prefs: 'prefs', career: 'career' };
 
   // search: location.search. win: the window (its parent is checked for the same origin and a
   // /switch/ path).
