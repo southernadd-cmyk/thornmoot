@@ -22,6 +22,12 @@ jobs:
       - run: npm test
       # Only what the game needs is published.
       - run: mkdir site && cp -r index.html cover.webp hub.config.json favicon.svg style.css js assets vendor CREDITS.md README.md site/
+      # Generate the snapshot only from the final public bytes.
+      - run: node tools/build-offline.cjs site
+      - run: node tools/check-offline-manifest.cjs site
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/check-offline.cjs
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
