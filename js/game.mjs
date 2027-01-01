@@ -14,8 +14,8 @@ const setTimer = (f, ms) => setTimeout(f, ms), clearTimer = id => clearTimeout(i
 const speech = GameSpeech.createSpeech(voice, { synth: window.speechSynthesis, Utterance: window.SpeechSynthesisUtterance, setTimer, clearTimer, announce: t => { $('announcer').textContent = t; } });
 const scan = ScanCore.createScanner({ prefs, now: () => performance.now(), setTimer, clearTimer, speak: talk, say: t => talk(t), render: highlight, isHidden: () => document.hidden });
 // The music and the hall go quiet under the reading voice.
-let lines = 0;
-function talk(t, done) { const line = ++lines; sound.duck(voice.enabled); speech.speak(t, () => { if (line === lines) sound.duck(false); if (done) done(); }); }
+let lines = 0, offlineScreenBase = null;
+function talk(t, done) { const line = ++lines; sound.duck(voice.enabled); speech.speak(t, () => { if (line === lines) sound.duck(false); refreshOfflineNotice(); if (done) done(); }); }
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const bridge = HubBridge.createBridge(window, prefs, voice, { onSettings() { scan.prefsChanged({ fromHub: true }); help(); }, onDisplay: show });
 function show(d) { display = d || {}; document.body.classList.toggle('large', !!d.largeText); document.body.classList.toggle('contrast', !!d.highContrast); document.documentElement.style.setProperty('--hi', { yellow: '#ffd83d', cyan: '#5fe9ff', white: '#ffffff', pink: '#ff9ed2' }[d.highlight] || '#ffd83d'); stage?.still(calm.matches || !!d.reducedMotion); }
@@ -28,7 +28,7 @@ function highlight(st) {
   stage?.preview({ seat: c?.seat || 0, lift: c?.card === undefined ? null : deck.lastIndexOf(c.card), mine: voting && c && ['yes', 'no'].includes(c.id) ? c.id === 'yes' : undefined });
   help(st);
 }
-function help(st = scan.state) { $('help').textContent = touch ? 'Tap what you want.' : prefs.mode !== 'auto' ? 'Next switch moves. Select switch chooses. Hold Next switch to go back.' : st.parked ? 'Parked. Press your switch to start.' : st.braked ? 'Paused. Next switch: carry on. Select switch: choose.' : 'Wait for the highlight, then press your switch.'; }
+function help(st = scan.state) { refreshOfflineNotice(); $('help').textContent = touch ? 'Tap what you want.' : prefs.mode !== 'auto' ? 'Next switch moves. Select switch chooses. Hold Next switch to go back.' : st.parked ? 'Parked. Press your switch to start.' : st.braked ? 'Paused. Next switch: carry on. Select switch: choose.' : 'Wait for the highlight, then press your switch.'; }
 
 const PAGES = [
   RULES.sides, RULES.laws,
@@ -77,8 +77,25 @@ function displayedCouncil() {
   const g = session.moot.g;
   return now.review ? { ...now.review, phase: g.phase, roles: g.roles } : g;
 }
+// Only title and Settings get the offline capability note; do not replace a
+// goblin's words or add a scan stop. A failed/missing local voice releases
+// the scanner and the original saved voice remains unchanged.
+function offlineText() {
+  const notice = speech.offlineNotice();
+  return [offlineScreenBase, notice ? notice + '. Text remains available.' + (ui === 'set' ? ' Your saved voice is unchanged.' : '') : ''].filter(Boolean).join(' ');
+}
+function refreshOfflineNotice() {
+  if (offlineScreenBase === null || !now) return;
+  const text = offlineText();
+  if (text !== now.text) {
+    now.text = text; $('text').textContent = text;
+    document.body.classList.toggle('plain', !text && !now.tip); fit();
+  }
+}
+window.speechSynthesis?.addEventListener?.('voiceschanged', refreshOfflineNotice);
+addEventListener('online', refreshOfflineNotice); addEventListener('offline', refreshOfflineNotice);
 function draw(same = false) {
-  now = screens(); const play = ui === 'play', g = displayedCouncil(); document.title = now.title === 'Thornmoot' ? 'Thornmoot' : `${now.title} - Thornmoot`;
+  now = screens(); offlineScreenBase = ui === 'title' || ui === 'set' ? now.text : null; if (offlineScreenBase !== null) now.text = offlineText(); const play = ui === 'play', g = displayedCouncil(); document.title = now.title === 'Thornmoot' ? 'Thornmoot' : `${now.title} - Thornmoot`;
   $('title').textContent = now.title; words(now); if (now.tip) { const t = document.createElement('span'); t.className = 'tip'; t.textContent = now.tip; $('text').append(t); } $('text').scrollTop = 0;
   const pips = (n, of, cls, word, dash = () => false) => `<span class="${cls}">${svg({ h: 'fire', t: 'crown', u: 'torch' }[cls])}<b>${word} ${n} of ${of}</b> <em>${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}${dash(i) ? ' power' : ''}"></i>`).join('')}</em></span>`;
   $('board').innerHTML = (now.part ? `<span class="l">Lesson ${now.part} of ${PARTS}</span>` : '') + (g ? pips(g.H, 5, 'h', 'Hearth') + pips(g.T, 6, 't', 'Thorn', i => i >= 2) + pips(g.unrest, 3, 'u', 'Unrest') : '');
