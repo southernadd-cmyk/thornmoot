@@ -9,7 +9,7 @@ export const SEED = 1504, PARTS = 6;
 const who = i => FOLK[i].name, ASK = ['clash', 'again', 'least', 'king'];
 
 export class Lesson extends Session {
-  constructor(seed = SEED) { super({ seed, role: 0 }); this.lesson = true; this.read = false; }
+  constructor(seed = SEED) { super({ seed, role: 0, inquiry: false }); this.lesson = true; this.read = false; }
   move(m) {
     if (m.k === 'go' && this.page === 'news' && this.moot.g.round === 4) { this.page = 'final'; this.sub = this.focus = null; return; }
     super.move(m); this.query = null; // nobody questions a beginner

@@ -67,8 +67,16 @@ class Tracker {
         f.weigh(cfg => { if (cfg[1] === ev.x) return 0; const r = roleIn(cfg, ev.s); return P.banish(r, roleIn(cfg, ev.x)) / mean(others.map(x => P.banish(r, roleIn(cfg, x)))); }, 1);
       } break;
       case 'veto': if (ev.agreed) { f.thrown(priv); this.open = null; } break;
+      case 'doubt': {
+        f.weigh(cfg => roleIn(cfg, ev.who) ? (ev.pressure ? 1.025 : 1.14) : 1, credit);
+        break;
+      }
       case 'word': { // somebody named a suspect or a friend out loud: a nudge, no more
-        f.weigh(cfg => { const a = roleIn(cfg, ev.who), b = roleIn(cfg, ev.about); return a && b ? (ev.against ? .8 : 1.15) : a ? (ev.against ? 1.05 : .97) : b ? (ev.against ? 1.12 : .9) : 1; }, credit);
+        const weight = (cfg, against) => {
+          const a = roleIn(cfg, ev.who), b = roleIn(cfg, ev.about);
+          return a && b ? (against ? .8 : 1.15) : a ? (against ? 1.05 : .97) : b ? (against ? 1.12 : .9) : 1;
+        };
+        f.weigh(cfg => weight(cfg, ev.against) / (ev.previous == null ? 1 : weight(cfg, ev.previous)), credit);
         break;
       }
       case 'reply': f.weigh(cfg => roleIn(cfg, ev.who) ? { good: .92, odd: 1.08, dodge: 1.3 }[ev.how] : 1, credit); break; // how the player took a question
@@ -97,8 +105,10 @@ export class Mind {
     if (ev.type === 'drew') { this.saw = { d: ev.d }; return; }
     if (ev.type === 'passed' || ev.type === 'got') { this.saw.p = ev.p; return; }
     if (ev.type === 'peeked') { this.saw = { d: ev.d }; this.tracks.forEach(t => { if (t.f === this.own) t.sit(this.saw, 1); }); return; }
+    if (ev.type === 'word' && ev.who === me && ev.against && this.promised?.about === ev.about) this.promised = null;
+    if (ev.type === 'vote') this.ballot = { round: v.round, sus: this.cover.suspicion().thorn.slice() };
     const before = this.cover.suspicion().thorn.slice();
-    if (ev.type === 'nominate') { this.saw = {}; this.cover.fade(this.who.memory ?? 1); }
+    if (ev.type === 'nominate') { if (ev.s === me && this.promised && choices(v, me).includes(this.promised.about)) this.promised = null; this.saw = {}; this.cover.fade(this.who.memory ?? 1); }
     const inIt = ev.s === me || ev.c === me || (this.open && (this.open.s === me || this.open.c === me));
     if (ev.type === 'enact' || ev.type === 'peek') this.open = ev;
     let pretend = {};
@@ -109,7 +119,7 @@ export class Mind {
     if (this.role) pretend = this.story || {};
     for (const t of this.tracks) t.observe(ev, v, !inIt ? {} : t.f === this.own ? this.saw : pretend, t.f === this.own && this.role ? 1 : (this.who.credit ?? 1) * DIALS.read, this.table);
     const after = this.cover.suspicion().thorn, delta = after.map((x, i) => x - before[i]);
-    if (['enact', 'claimS', 'claimR', 'peekClaim', 'vote', 'banish', 'notKing', 'slip', 'nominate', 'word', 'reply'].includes(ev.type)) this.notes.push({ ev, round: v.round, delta });
+    if (['enact', 'claimS', 'claimR', 'peekClaim', 'vote', 'banish', 'notKing', 'slip', 'nominate', 'word', 'reply', 'doubt'].includes(ev.type)) this.notes.push({ ev, round: v.round, delta });
     if (ev.type === 'claimS' && ev.s === me || ev.type === 'claimR' && ev.c === me || ev.type === 'peekClaim' && ev.s === me) this.told.push({ round: v.round, ...ev, saw: { ...this.saw } });
   }
 
@@ -132,18 +142,27 @@ export class Mind {
     return dist.reduce((a, x, k) => a + (k * 2 > all.length ? x : 0), 0);
   }
 
+  // The cost of going back on a public commitment is small compared with
+  // losing the game. Careful speakers and liars protecting a cover feel it most.
+  consistency(x, v) {
+    const p = this.promised;
+    if (!p || p.about !== x) return 0;
+    const shift = this.cover.suspicion().thorn[x] - p.risk;
+    const stale = Math.pow(this.who.memory, v.round - p.round);
+    return Math.max(0, .014 - .10 * shift) * stale * (1 - this.who.slip) * (this.role ? 1.25 : 1);
+  }
   nominate(v) {
     const me = this.seat, options = choices(v, me);
     if (!this.role) {
       const no = without(this.own, v);
-      return this.choose(options, c => { const a = this.approval(v, me, c); return a * worth(this.own, v, me, c) + (1 - a) * (no - .03); }, this.who.temp * .6);
+      return this.choose(options, c => { const a = this.approval(v, me, c); return a * worth(this.own, v, me, c) + (1 - a) * (no - .03) + this.consistency(c, v); }, this.who.temp * .6);
     }
     const seem = options.map(c => worth(this.cover, v, me, c)), best = Math.max(...seem), now = this.standing(this.table.pub, v.H, v.T);
     return this.choose(options, c => {
       const a = this.approval(v, me, c), o = this.own.forecast(me, c, v);
       const after = card => { const f = this.table.pub.clone(); f.sitting({ s: me, c, card }, v); return this.standing(f, ...lay(v, card)); };
       const yes = o.crown + (o.good ? o.good * after(1) : 0) + (o.bad ? o.bad * after(0) : 0);
-      return a * yes + (1 - a) * (now - .03) - DIALS.pickCover * (best - seem[options.indexOf(c)]);
+      return a * yes + (1 - a) * (now - .03) - DIALS.pickCover * (best - seem[options.indexOf(c)]) + this.consistency(c, v);
     });
   }
   vote(v) {

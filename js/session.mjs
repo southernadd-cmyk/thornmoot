@@ -20,11 +20,11 @@ const NTH = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'], FOR = ['A point for 
 const list = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1);
 
 export class Session {
-  constructor({ seed, role = null, moves = [], runId = null }) {
-    this.seed = seed; this.role = role; this.runId = typeof runId === 'string' && /^[a-f0-9]{32}$/.test(runId) ? runId : null; this.moves = []; this.moot = new Moot({ seed, role }); this.news = []; this.asked = 0; this.sub = null; this.page = 'deal'; this.round = 1; this.focus = null;
+  constructor({ seed, role = null, moves = [], runId = null, v, inquiry = v !== 2 }) {
+    this.seed = seed; this.role = role; this.runId = typeof runId === 'string' && /^[a-f0-9]{32}$/.test(runId) ? runId : null; this.moves = []; this.moot = new Moot({ seed, role, inquiry }); this.news = []; this.asked = 0; this.sub = null; this.page = 'deal'; this.round = 1; this.focus = null;
     this.marks = {}; this.cues = []; for (const m of moves) this.move(m); this.sub = null; this.cues = [];
   }
-  save() { return { v: 2, seed: this.seed, role: this.role, moves: this.moves, ...(this.runId ? { runId: this.runId } : {}) }; }
+  save() { return { v: 2, inquiry: this.moot.inquiry, seed: this.seed, role: this.role, moves: this.moves, ...(this.runId ? { runId: this.runId } : {}) }; }
   get over() { return this.moot.g.phase === 'over'; }
   get alive() { return this.moot.g.alive[0]; }
 
@@ -35,7 +35,7 @@ export class Session {
       case 'go': this.news = []; if (this.page === 'news' && this.query) { this.page = 'asked'; return; } this.page = this.query = null; break;
       case 'reply': { this.took = reply(moot, this.query, m.id); moot.tell(this.took.events, v); this.query = null; this.page = 'took'; return; }
       case 'ask': { const q = { ...questions(moot, m.t).find(q => q.id === m.q), x: m.x }, a = answer(moot, m.t, q); this.asked++; if (a.events.length) moot.tell(a.events, v); this.sub = { k: 'answer', t: m.t, q, a }; return; }
-      case 'say': moot.tell([{ type: 'word', who: 0, about: m.x, against: m.against }], v); moot.said.push({ who: 0, kind: m.against ? 'least' : 'pick', about: m.x, round: v.round }); this.asked++; this.sub = { k: 'said', x: m.x, against: m.against }; return;
+      case 'say': moot.tell([{ type: 'word', who: 0, about: m.x, against: m.against }], v); moot.said.push({ who: 0, kind: m.against ? 'least' : 'pick', about: m.x, round: v.round, at: moot.log.length - 1 }); this.asked++; this.sub = { k: 'said', x: m.x, against: m.against }; return;
       case 'vote': this.hear(moot.do({ type: 'vote', votes: moot.ballots({ 0: m.v }) })); break;
       case 'askVeto': moot.tell(askVeto(g), v); this.news.push('You ask to burn both laws.'); break;
       default: this.hear(moot.do(m.a));
@@ -114,7 +114,16 @@ export class Session {
         ] };
     }
     if (sub) {
-      if (sub.k === 'answer') return { title: `${who(sub.t)} answers`, text: `"${sub.q.x ? `What do you make of ${who(sub.q.x)}?` : sub.q.text}" ${sub.a.text}`, said: sub.a.text, tip: sub.a.note, focus: { seat: sub.t, mood: sub.a.mood, look: sub.a.look, talk: true }, choices: [...(this.asked < QUESTIONS ? [{ id: 'more', label: `Ask ${who(sub.t)} more`, sub: { k: 'what', t: sub.t } }, { id: 'ask', label: 'Ask someone else', sub: { k: 'ask' } }] : []), { id: 'back', label: 'Done', sub: null }] };
+      if (sub.k === 'answer') {
+        const next = moot.inquiry && this.asked < QUESTIONS ? questions(moot, sub.t) : [];
+        // Offer the question raised by THIS answer. Other leads stay in the full menu.
+        const direct = sub.a.events.some(e => e.type === 'slip') ? 'changed' :
+          sub.a.events.some(e => e.type === 'word') ? 'test' :
+          ({ again: 'clash', pile: 'mismatch', vote: 'contra', picked: 'broke', blame: 'again' })[sub.q.id];
+        const follow = next.find(q => q.id === direct) || (sub.q.id === 'vote' && next.find(q => q.id === 'switch'));
+        const press = follow ? [{ id: 'press', label: follow.text, move: { k: 'ask', t: sub.t, q: follow.id } }] : [];
+        return { title: `${who(sub.t)} answers`, text: `"${sub.q.x ? `What do you make of ${who(sub.q.x)}?` : sub.q.text}" ${sub.a.text}`, said: sub.a.text, tip: sub.a.note, focus: { seat: sub.t, mood: sub.a.mood, look: sub.a.look, talk: true }, choices: [...(this.asked < QUESTIONS ? [...press, { id: 'more', label: `Ask ${who(sub.t)} more`, sub: { k: 'what', t: sub.t } }, { id: 'ask', label: 'Ask someone else', sub: { k: 'ask' } }] : []), { id: 'back', label: 'Done', sub: null }] };
+      }
       if (sub.k === 'ask') return { title: 'Ask who?', text: `You have ${QUESTIONS - this.asked === 1 ? 'one question' : 'two questions'} left this round.`, choices: [...folk.map(i => ({ id: 'f' + i, label: who(i), note: this.where(i), seat: i, sub: { k: 'what', t: i } })), back] };
       if (sub.k === 'what') { // five at a time, the most pointed first
         const all = questions(moot, sub.t), from = sub.from || 0, some = all.length <= 6 ? all : all.slice(from, from + 5);

@@ -35,7 +35,7 @@ const PAGES = [
   ['How it works', 'Each round one goblin is Speaker and picks a Steward. Everyone votes. If they get in, the Speaker draws three laws, throws one away, and the Steward puts up one of the other two.'],
   ['The pile', 'It holds 6 Hearth laws and 11 Thorn, so an honest pair can be forced to put up a Thorn law. Only those two see the hand, and either may lie about it.'],
   RULES.powers,
-  ['Asking questions', 'You may ask two questions a round. Every reason a goblin gives really happened, so check it against your notebook. Liars have to keep their stories straight. Some of them can\'t.'],
+  ['Asking questions', 'You have two questions a round. Ask who a goblin suspects, then what would change their mind. Check their notebook page. If the test is met, ask them again. A changed vote alone is not proof of a lie.'],
   ['Credits', 'Adapted from Secret Hitler by Mike Boxleiter, Tommy Maranges and Mac Schubert (secrethitler.com), who did not make or endorse this version. Free under the Creative Commons BY-NC-SA 4.0 licence. Goblin models by Polyy.ai.'],
 ];
 let after = 'title'; // where the story leads

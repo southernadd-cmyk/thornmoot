@@ -2,11 +2,12 @@
 // `asks` returns what is needed next; seats listed in `people` are left for a person (or a test) to answer.
 import * as R from './rules.mjs';
 import { Mind, Table, choices } from './mind.mjs';
+import { reversals } from './record.mjs';
 import { FOLK } from './folk.mjs';
 
 export class Moot {
-  constructor({ seed = Date.now(), role = null, people = [0], folk = FOLK } = {}) {
-    this.rng = R.makeRng(seed); this.g = R.newGame(this.rng, { role }); this.people = people; this.log = []; this.table = new Table();
+  constructor({ seed = Date.now(), role = null, people = [0], folk = FOLK, inquiry = true } = {}) {
+    this.inquiry = inquiry; this.asked = []; this.rng = R.makeRng(seed); this.g = R.newGame(this.rng, { role }); this.people = people; this.log = []; this.table = new Table();
     this.sittings = []; this.peeks = []; this.picks = []; this.said = []; this.banished = []; this.challenges = []; this.heard = {}; this.voteUnrest = 0; this.lastVote = null; // the public record, which talk is made from
     const roles = this.g.roles, plain = { temp: .02, memory: 1, credit: 1, hunch: 0, bold: 0, easy: 0, slip: 0 };
     this.minds = roles.map((role, seat) => new Mind({ seat, role, partner: role ? roles.indexOf(3 - role) : null, who: { ...plain, ...folk[seat] }, rng: R.makeRng(this.rng() * 2 ** 32), table: this.table }));
@@ -14,16 +15,31 @@ export class Moot {
   }
   get view() { return R.publicView(this.g); }
   tell(events, v) {
-    for (const ev of events) {
+    for (let ev of events) {
+      // Hearing the same opinion twice isn't independent corroboration. A reversal
+      // cancels the old nudge before applying the new one.
+      if (this.inquiry && ev.type === 'word') {
+        const prior = this.log.findLast(e => e.type === 'word' && e.who === ev.who && e.about === ev.about);
+        if (prior) ev = { ...ev, previous: prior.against };
+      }
       if (ev.to !== undefined) { this.minds[ev.to].observe(ev, v); this.log.push(ev); continue; }
       if (ev.type === 'enact') { const pre = this.table.pub.clone(); for (const m of this.minds) m.tableBefore = pre; this.before = v; }
       this.minds.forEach((m, i) => { if (this.g.alive[i] || ev.type === 'banish') m.observe(ev, v); });
       this.record(ev, v); this.table.observe(ev, v); this.log.push({ ...ev, round: v.round });
     }
+    if (this.inquiry && events.some(e => e.type === 'nominate' || e.type === 'vote')) {
+      // Once per commitment, not once per question. Even an honest voter can
+      // have a reason to compromise, especially just before a crowd law.
+      const doubts = [...new Set(this.said.map(w => w.who))].flatMap(who =>
+        reversals(this, who).filter(r => r.round === v.round && events.some(e =>
+          e.type === (r.kind === 'contra' ? 'vote' : 'nominate')))
+          .map(r => ({ type: 'doubt', who, about: r.about, kind: r.kind, pressure: v.unrest >= 2 })));
+      if (doubts.length) this.tell(doubts, v);
+    }
     return events;
   }
   record(ev, v) {
-    if (ev.type === 'nominate') this.picks.push({ round: v.round, s: ev.s, c: ev.c, could: choices(v, ev.s) });
+    if (ev.type === 'nominate') this.picks.push({ at: this.log.length, round: v.round, s: ev.s, c: ev.c, could: choices(v, ev.s) });
     if (ev.type === 'vote') { this.lastVote = { ...ev, round: v.round }; this.voteUnrest = v.unrest; }
     if (ev.type === 'banish') this.banished.push({ round: v.round, s: ev.s, x: ev.x });
     if (ev.type === 'enact') this.sittings.push({ round: v.round, s: ev.s, c: ev.c, card: ev.card });
