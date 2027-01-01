@@ -11,6 +11,7 @@ Six goblins run the town. One is the tyrant it buried, in a borrowed face, and o
 - Begin with **Guided first moot** to learn through three rounds, or choose **New moot** and select a side (or let the deal decide).
 - Each round the Speaker nominates a Steward. The council votes; if they approve, the Speaker and Steward discard and enact laws. Even an honest pair can receive only Thorn laws, so a bad outcome is not proof of treachery.
 - Ask up to two questions each round and consult your notebook: track votes, enacted laws, contradictory claims and your own suspicions. If you are on the Thorn side, bluff carefully.
+- Try asking whom a goblin suspects, then use your second question to ask what would change their mind. Their condition goes in the notebook. If it happens later, you can ask whether they still feel the same. The other goblins can also ask you to explain a vote that went against what you said.
 - The 3D council hall sits above a brass-edged clerk’s desk with the minutes, named ballot plaques, notebook and question tools. The selected action has an outline and arrow as well as colour, and smaller screens rearrange the presentation without changing the choices.
 - Hearthfolk win with five Hearth laws or by banishing the King; the Thorn side wins with six Thorn laws or by getting the Briar King elected Steward after three Thorn laws. See **How to play** in the game for the complete rules.
 
@@ -47,6 +48,7 @@ Run it: `node tools/serve.cjs`, then open http://localhost:8170
 - `js/filter.mjs`: each mind weighs all 30 arrangements of the hidden roles together with the laws left in the pile, using only what its seat has seen.
 - `js/mind.mjs`: decisions. The Thorn side also tracks what the table believes and what an honest goblin in its chair would believe, and bluffs from those. `DIALS` sets the balance.
 - `js/talk.mjs`: questions and answers. Reasons are real events or admitted hunches; claims are remembered. Goblins question the player too, and what the player says is remembered the same way. The lines themselves are in `js/voice.mjs`.
+- `js/record.mjs` and `js/inquiry.mjs`: the notebook, question menu and public doubt all use the same sequence of promises, nominations, votes and reported counts. Repeating an opinion does not multiply its weight. New games opt in via the replay flag; existing saves and the scripted lesson retain their previous decision rules.
 - `js/folk.mjs`: the five personalities.
 - `js/notebook.mjs`: the player's notebook: votes, laws, stories that don't match and the player's own marks. Made only from what has been seen and said.
 - `js/tale.mjs`: the opening story, and what each law does to the town.

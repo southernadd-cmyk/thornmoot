@@ -1,6 +1,7 @@
 // The player's notebook: what everybody has seen and said, sorted by goblin, with the player's own marks.
 // It is made only from the public record and what the player has been told, so it can never give a role away.
 import { FOLK } from './folk.mjs';
+import { reversals, mismatches } from './record.mjs';
 import { implied } from './rules.mjs';
 
 const NUM = ['no Hearth laws', 'one Hearth law', 'two Hearth laws', 'three Hearth laws'];
@@ -18,17 +19,16 @@ export function rounds(moot) {
 }
 // Things about seat t that don't fit together, oldest first: {round, text}.
 export function conflicts(moot, t) {
-  const out = [], all = rounds(moot), mine = moot.said.filter(x => x.who === t), add = (round, text) => out.push({ round, text });
+  const out = [], mine = moot.said.filter(x => x.who === t), add = (round, text) => out.push({ round, text });
   for (const x of moot.sittings) if ((x.s === t || x.c === t) && clashOf(x)) add(x.round, clashText(x, true));
   for (const x of mine) if (x.kind === 'changed') add(x.round, `Changed ${FOLK[t].their} story: first ${x.from}, then ${x.to}.`);
-  const told = new Set();
-  for (const r of all) if (r.votes[t] === true && r.s !== t && r.c !== t) for (const x of [r.s, r.c]) { const last = mine.findLast(m => m.round < r.n && m.about === x && ['least', 'pick'].includes(m.kind)); if (last?.kind === 'least' && !told.has(x + '.' + last.round)) { told.add(x + '.' + last.round); add(r.n, `Suspected ${who(x)} in round ${last.round}, then voted yes to ${x ? FOLK[x].them : 'you'}.`); } }
-  for (const p of moot.picks) if (p.s === t) { const m = mine.findLast(m => m.kind === 'pick' && m.round <= p.round && p.could.includes(m.about)); if (m && m.about !== p.c) add(p.round, `Said ${FOLK[t].they}'d pick ${who(m.about)}, then picked ${who(p.c)}.`); }
-  for (const p of moot.peeks) if (p.s === t && p.d !== null) { // the next hand drawn should be the three laws they saw
-    const next = moot.sittings.find(x => x.round > p.round); if (!next || next.claimS == null || next.claimS === p.d) continue;
-    if (moot.log.some(e => (e.type === 'chaos' || (e.type === 'veto' && e.agreed)) && e.round > p.round && e.round <= next.round)) continue;
-    add(next.round, `Saw ${p.d} Hearth on top of the pile, but ${who(next.s)} then claimed ${next.claimS} drawn.`);
+  for (const { kind, round, about, word, act } of reversals(moot, t)) {
+    if (kind === 'contra') add(round, `Suspected ${who(about)} in round ${word.round}, then voted yes to ${about ? FOLK[about].them : 'you'}.`);
+    else add(round, `Said ${FOLK[t].they}'d pick ${who(about)}, then picked ${who(act.c)}.`);
   }
+  for (const { peek, next } of mismatches(moot)) if (peek.s === t || next.s === t)
+    add(next.round, peek.s === t ? `Saw ${peek.d} Hearth on top of the pile, but ${who(next.s)} then claimed ${next.claimS} drawn.` :
+      `Claimed ${next.claimS} Hearth drawn after ${who(peek.s)} reported ${peek.d} on top.`);
   return out.sort((a, b) => a.round - b.round);
 }
 // Everybody and every round on one sheet.
@@ -41,7 +41,7 @@ export function page(moot, t, marks) {
   const all = rounds(moot), yes = all.filter(r => r.votes[t] === true && r.sat), thorn = yes.filter(r => !r.law).length, bad = conflicts(moot, t), me = FOLK[t];
   const votes = all.filter(r => r.votes[t] !== null).slice(-4).reverse().map(r => `Round ${r.n}: ${r.votes[t] ? 'yes' : 'no'} to ${who(r.s)} and ${who(r.c)}. ${r.passed ? r.sat ? `${law(r.law)} law.` : 'No law.' : r.mob ? `Voted down, and the crowd put up a ${law(r.law)} law.` : 'Voted down.'}`);
   const words = [...moot.sittings.filter(x => x.s === t || x.c === t).map(x => { const n = x.s === t ? x.claimS : x.claimR; return { round: x.round, text: `${x.s === t ? 'Speaker, says drew' : 'Steward, says received'} ${n == null ? 'nothing: wouldn\'t say' : NUM[n]}. ${law(x.card)} law.` }; }),
-    ...moot.said.filter(x => x.who === t && ['least', 'pick'].includes(x.kind)).map(x => ({ round: x.round, text: x.kind === 'least' ? `Suspects ${who(x.about)}.` : `Trusts ${who(x.about)}.` }))].sort((a, b) => a.round - b.round).filter((x, i, l) => !l.slice(0, i).some(y => y.round === x.round && y.text === x.text)).slice(-4).reverse().map(x => `Round ${x.round}: ${x.text}`);
+    ...moot.said.filter(x => x.who === t && ['least', 'pick', 'test'].includes(x.kind)).map(x => ({ round: x.round, text: x.kind === 'test' ? `Would reconsider ${who(x.about)} after ${x.distrust ? 'a Hearth law as Steward' : 'a disputed hand'}.` : x.promise ? `Would pick ${who(x.about)}.` : x.kind === 'least' ? `Suspects ${who(x.about)}.` : `Trusts ${who(x.about)}.` }))].sort((a, b) => a.round - b.round).filter((x, i, l) => !l.slice(0, i).some(y => y.round === x.round && y.text === x.text)).slice(-4).reverse().map(x => `Round ${x.round}: ${x.text}`);
   return { kind: 'page', parts: [
     ['Doesn\'t add up', bad.length ? bad.slice(-3).reverse().map(x => `Round ${x.round}: ${x.text}`) : ['Nothing so far.']],
     ['Votes', votes.length ? [`${yes.length ? `Said yes to ${yes.length} ${yes.length === 1 ? 'pair' : 'pairs'} who put up a law: ${yes.length - thorn} Hearth, ${thorn} Thorn.` : `No yes vote from ${me.them} has led to a law yet.`}`, ...votes] : ['None yet.']],
